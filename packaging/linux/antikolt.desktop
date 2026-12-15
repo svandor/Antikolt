@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Antikolt
+GenericName=Web Browser
+Comment=Low-memory, card-based browser
+Exec=antikolt-shell %U
+Icon=antikolt
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Keywords=browser;web;cards;low-memory;
+StartupNotify=true
+StartupWMClass=antikolt-shell
