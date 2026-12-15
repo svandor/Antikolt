@@ -93,6 +93,13 @@ install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD
 %{_datadir}/applications/antikolt.desktop
 %{_datadir}/icons/hicolor/*/apps/antikolt.png
 
+%post
+update-desktop-database -q %{_datadir}/applications 2>/dev/null || :
+gtk-update-icon-cache -q %{_datadir}/icons/hicolor 2>/dev/null || :
+
+%postun
+update-desktop-database -q %{_datadir}/applications 2>/dev/null || :
+
 %changelog
 * Tue Dec 15 2026 Varga Sándor <info@vargasandor.hu> - 0.9.0-1
 - First Linux RPM package (M8, slice 169)

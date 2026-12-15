@@ -10853,6 +10853,9 @@ int main(int argc, char* argv[]) {
     QApplication::setApplicationVersion(QStringLiteral(ANTIKOLT_VERSION));
     QApplication::setOrganizationName(QStringLiteral("Antikolt Project"));
     QApplication::setOrganizationDomain(QStringLiteral("antikolt.dev"));
+    // Associate the running window with antikolt.desktop, so a taskbar pin stays one entry (S169).
+    // On Wayland this is the app-id, on X11 the WM_CLASS that StartupWMClass matches.
+    QGuiApplication::setDesktopFileName(QStringLiteral("antikolt"));
 
     // The log file is the console of a shortcut launch (see ShellLogPath/AppendToShellLog). Set before anything
     // worth reading can happen, and only where a console is not guaranteed: a run from a terminal already has its

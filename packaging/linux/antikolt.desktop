@@ -11,4 +11,4 @@ Categories=Network;WebBrowser;
 MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
 Keywords=browser;web;cards;low-memory;
 StartupNotify=true
-StartupWMClass=antikolt-shell
+StartupWMClass=antikolt
