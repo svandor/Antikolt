@@ -3,6 +3,47 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhetvenharmadik szelet) — élesebb tálca-, rendszertálca- és címsáv-ikon
+
+A projektgazda szerint az asztali parancsikon ikonja már tökéletes, de a **rendszertálca**, a **tálca**
+(running task / panel) és a **fejléc** ikonja minőségében és/vagy felbontásában túl gyenge. A cím-/tálca- és
+tálcaikon a KDE-nél **22 px**-en kérte az ikont; a hicolor készletben nem volt 22×22, ezért a KDE a 24×24-es
+**egyszerűsített** vektorra esett vissza és lekicsinyítette. A 24-es egyszerűsített medál a 22-es
+részleteshez képest más, „gyenge” jelnek tűnt.
+
+### Mi változott
+
+- **`scripts/make-icons.py`:** a 16 px marad az egyszerűsített vektor (itt a textúra zajjá válik); **22 px-től
+  a valódi medál** (`assets/antikolt-emblem.png`) készül. A 22–48 px-es kicsinyítés enyhe `UnsharpMask`-ot
+  kap (r=0,5, 70%), hogy az iránytű a kicsinyítés után is olvasható maradjon. A MSIX `Square44` is ezt kapja.
+- **Hicolor készlet:** 16-ról 16 natív méretre bővült: 16, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96, 128,
+  192, 256, 512. A 22/28/36/40/56/72/96/192 új; a 24/32/48 most már a részletes medál.
+- **ICO:** 20 és 40 kerettel bővült: 16, 20, 24, 32, 40, 48, 64, 128, 256.
+- **`packaging/linux/antikolt.spec`:** az install-loop az új 16 méretet telepíti.
+- **`docs/HU/08-DIZAJN.md`, `docs/HU/05-DONTESEK.md` (ADR-098 pontosítás), `assets/source/README.md`:**
+  a 16 px-es kivétel és a 22 px-től részletes medál rögzítése, az új méretek listája.
+
+### Bizonyíték (mért)
+
+```
+python3 scripts/make-icons.py --check → icons=ok
+  Linux PNG 16, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96, 128, 192, 256, 512
+  ICO keretek [16, 20, 24, 32, 40, 48, 64, 128, 256]
+telepítés: dnf reinstall (jelszó a terminál-panelben) → Kész!; rpm -V --nouser --nogroup antikolt → 0
+  /usr/share/icons/hicolor/22x22/apps/antikolt.png sha256 = a repóbeli antikolt-22.png-é (ab6a5e3a…)
+  a 22, 24, 36, 40, 96 méretek mind telepítve (16 hicolor fájl)
+telepített --selftest (xcb, izolált HOME): icon=ok · home=ok · core=ok · mind a 7 téma ok
+élő ablak: a címsáv ikonjának pixel-bboxa 22×22 (a részletes medál); a KDE plasmashell/kded6 és az Antikolt
+  újraindítva; a korábbi icon-cache továbbra is félretéve (`~/.cache/icon-cache.kcache.20261215-1124`)
+```
+
+### Megjegyzés
+
+- A `--selftest` ikon-sora offscreen alatt továbbra is `icon=missing` (nincs platform-ikontéma); xcb/KDE
+  alatt `icon=ok`. A felhasználót érintő tálca/címsáv ikon 22×22-es natív PNG-ről jön.
+- A következő telepítésnél is érdemes a futó Antikoltot újraindítani, mert a `QSystemTrayIcon` az
+  induláskori `windowIcon()`-t tartja.
+
 ## 2026-12-15 (százhetvenkettedik szelet) — antik réz márka: medál-logó, hét téma
 
 A projektgazda a három réz irány közül az A-t (Régi réz) kedvelte legjobban, de mindhármat meg akarja tartani,
