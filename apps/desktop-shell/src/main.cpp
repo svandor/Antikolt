@@ -7239,7 +7239,7 @@ int runThemeCheck(const QString& enginePath) {
             icon_signatures.insert(signature);
         }
     }
-    // Four different pictures, not the same moon four times.
+    // One distinct picture per theme, not the same window painted N times.
     const bool distinct = icon_signatures.size() == MainWindow::themeNames().size();
     out << "theme_icons=" << (icons_ok && distinct ? "ok" : "FAILED") << '\n';
     if (!icons_ok || !distinct) {
@@ -7356,7 +7356,7 @@ int runThemeCheck(const QString& enginePath) {
         // *gap*: the same page under two themes cannot differ by less than a whole brightness class.
         const bool grid_ok = grid_surface != 0 && grid_light > 150.0 && grid_dark >= 0.0 &&
                              grid_dark < 120.0 && (grid_light - grid_dark) > 80.0 &&
-                             attribute == QStringLiteral("amoled");
+                             attribute == MainWindow::themeNames().last();
         out << "grid_theme=" << (grid_ok ? "ok" : "FAILED") << '\n';
         if (!grid_ok) {
             ++failures;

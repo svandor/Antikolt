@@ -53,6 +53,17 @@ echo "--- engine selftest ---"
 ANTIKOLT_ENGINE_DISABLE_GPU=1 ./build/apps/engine-host/antikolt-engine-host --selftest || {
   echo "engine_selftest=FAILED"; failures=$((failures + 1)); }
 
+echo "--- theme test (seven themes, grid follows the toolbar) ---"
+# Isolated HOME: the test reads/writes QSettings and a CEF profile, and the gate must not touch the
+# maintainer's real profile (or collide with a running instance's core/engine data).
+theme_home="$(mktemp -d)"
+mkdir -p "$theme_home"
+HOME="$theme_home" ANTIKOLT_ENGINE_DISABLE_GPU=1 timeout 300 \
+  ./build/apps/desktop-shell/antikolt-shell --themetest \
+  "$PWD/build/apps/engine-host/antikolt-engine-host" || {
+  echo "theme_test=FAILED"; failures=$((failures + 1)); }
+rm -rf "$theme_home"
+
 echo "--- installed layout (staged cmake --install) ---"
 # The first RPM shipped without home/ and without the core, so the installed shell opened about:blank
 # (S170). This stage is the gate for that: install into a throwaway prefix, run the installed shell from

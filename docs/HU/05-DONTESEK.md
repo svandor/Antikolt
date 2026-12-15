@@ -3,6 +3,31 @@
 Minden visszafordíthatatlan vagy drága döntés itt van rögzítve: **kontextus → döntés → következmény**.
 A döntés megváltoztatása új ADR-t igényel (a régi „Elavult" állapotot kap).
 
+## ADR-098 — Antik réz márkaszín, hét felületi téma és medál-logó (2026-12-15)
+
+**Kontextus:** a felület accentje kék volt (`#2F6FEB`/`#7FB0FF`), az alkalmazás-ikon pedig egy aláhúzott „A”.
+A projektgazda a régi, barnás réz színt kérte; a három irány (Régi réz / Patinás bronz / Vörösréz) közül az A
+lett a legszimpatikusabb, de mindhármat meg akarja tartani. A logó/ikon alapjául egy antik
+asztrolábium-medált adott (a medál és az `ANTIKOLT BÖNGÉSZŐ` szóvédjegy).
+
+**Döntés:**
+
+1. A márka accentje **antik réz**; a négy alaptéma (`light`/`grey`/`dark`/`amoled`) accentje a Régi réz (A)
+   paletta (a kék elavult). A zöld/piros állapotszínek maradnak.
+2. A három irányból **három teljes felületi téma** lesz: `copper` (Régi réz), `bronze` (Patinás bronz),
+   `rose` (Vörösréz). A téma a `ui/theme` beállításban marad meg, a témaváltó hét ikont mutat.
+3. Az **alkalmazás-ikon** a körkivágott asztrolábium-medál (`assets/antikolt-emblem.png`); a 16/24 px méretek
+   egyszerűsített vektora (`assets/antikolt-emblem-small.svg`). A **logó** a vízszintes lockup
+   (`assets/antikolt-logo.png`); a Store/Wide/Splash a lockupot, a Square/Store ikonok a medált használják.
+   A forrás az `assets/source/antikolt-medallion-base.jpg`, a rasztereket a `scripts/make-icons.py` generálja.
+   A részletes embléma raszteres, ezért a Linux-csomag 512 px-es PNG-t ad (scalable SVG nincs).
+4. A témaválasztás csak felhasználói kattintáskor íródik a beállításba; a self testek `applyTheme()` hívása
+   nem szennyezi a felhasználó beállítását.
+
+**Következmény:** (+) a termék egységes antik réz arculatot kap; (+) a három irány választható; (+) az ikon a
+saját márkajelre vált; (−) a hét témagomb több helyet kér a vezérlősávon és a rács tetején; (−) a raszteres
+ikonforrás miatt nincs scalable SVG. Részletek és mérések: `16-FEJLESZTESI-NAPLO.md`, 172. szelet.
+
 ## ADR-097 — A views-váltás de-kockáztatása: a views betölt, de elutasítja a partíciók cache-útvonalát (2026-11-24)
 
 **Kontextus:** az ADR-096 szerint a PiP-ablak a windowed módban crash-el, ezért a maintainer a views-váltást

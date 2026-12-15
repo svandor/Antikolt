@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!--
+  Small-size companion of the Antikolt emblem (16/24 px): the astrolabe coin reduced to its copper
+  rim, brass compass face and a bold compass star. The detailed medallion (assets/antikolt-emblem.png)
+  is generated from assets/source/antikolt-medallion-base.jpg; this vector keeps the same identity at
+  sizes where the texture would turn into mud. Regenerate every raster with scripts/make-icons.py.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" role="img" aria-labelledby="title">
+  <title id="title">Antikolt</title>
+  <defs>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0a66a"/>
+      <stop offset="0.5" stop-color="#b87333"/>
+      <stop offset="1" stop-color="#7a4a22"/>
+    </linearGradient>
+    <radialGradient id="face" cx="0.45" cy="0.4" r="0.65">
+      <stop offset="0" stop-color="#f1dfb5"/>
+      <stop offset="0.7" stop-color="#d4b47b"/>
+      <stop offset="1" stop-color="#a8844e"/>
+    </radialGradient>
+  </defs>
+  <circle cx="8" cy="8" r="7.7" fill="url(#ring)"/>
+  <circle cx="8" cy="8" r="6.55" fill="#3a2c22"/>
+  <circle cx="8" cy="8" r="6.55" fill="none" stroke="#6b4423" stroke-width="0.45"/>
+  <circle cx="8" cy="8" r="5.25" fill="url(#face)"/>
+  <circle cx="8" cy="8" r="5.25" fill="none" stroke="#8a5a2d" stroke-width="0.35"/>
+  <path d="M8 3.4 L8.6 7.4 L12.6 8 L8.6 8.6 L8 12.6 L7.4 8.6 L3.4 8 L7.4 7.4 Z" fill="#5a351d"/>
+  <path d="M10.9 5.1 L8.75 7.25 L6.6 5.1 L8.75 6.9 Z M10.9 10.9 L8.75 8.75 L6.6 10.9 L8.75 9.1 Z" fill="#7a4a22"/>
+  <circle cx="8" cy="8" r="0.85" fill="#c98a4a"/>
+  <circle cx="7.7" cy="7.7" r="0.3" fill="#f3d7ab"/>
+</svg>

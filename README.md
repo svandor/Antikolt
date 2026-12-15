@@ -44,12 +44,12 @@
 |---|---|
 | `crates/antikolt-ipc` | 20 üzenet, hossz-előtagos keretezés, verzió- és hibakezelés, képesség-lekérdezés — [specifikáció](proto/README.md) |
 | `crates/antikolt-core` | azonosítók, óra, öt erőforrás-profil, kártya-életciklus-gép, `keep`/`sweep`/`wipe` munkamenet-politika, pillanatkép-manifest, migrációk |
-| `apps/desktop-shell` | Qt 6 ablak, vezérlősáv, négy téma, `--selftest` — **lefordul és fut** |
+| `apps/desktop-shell` | Qt 6 ablak, vezérlősáv, hét téma (a négy alaptéma + három antik réz), `--selftest` — **lefordul és fut** |
 | `apps/engine-host` | **protokoll-szerver** a CEF felett: `hello`/`welcome`, `create_surface`, `navigate`, `destroy_surface`, `snapshot`, `capture`, `clear_origin_data`, `metrics`, `set_media`, `scroll`, `set_zoom`, `bridge_reply`, `shutdown` |
 | `crates/antikolt-ipc` + `antikolt-probe` | stdio-kliens (`EngineLink`) és end-to-end próba — `--freeze` móddal a teljes fagyasztási ciklus |
 | `perf/measure-freeze.ps1` | fagyasztás-mérés: **mennyi RAM-ot ad vissza** a kártya lemezre mentése |
 | `perf/measure-engine.ps1` | memóriamérő: a motor folyamatfájának privát memóriája, markdown + JSON riport |
-| `home/` | a kezdőlap: `<antikolt-card>`, virtualizált rács, négy téma, keresés, billentyűzet — böngészőben önállóan is megnyitható |
+| `home/` | a kezdőlap: `<antikolt-card>`, virtualizált rács, hét téma, keresés, billentyűzet — böngészőben önállóan is megnyitható |
 | **Aláírás** | **Store + SignPath** — a Store az MSIX-et írja alá (ingyenes), a SignPath a saját hordozható kiadást ([ADR-040](docs/HU/05-DONTESEK.md), [részletek](docs/HU/20-ALASAS.md)) |
 | Shell ↔ motor | **kész és mérve**: IPC, fagyasztás/hibernálás, előnézet, memória-mérés, oldal-téma, nagyítás, görgetés — `scripts/verify.ps1` 82 ellenőrzés (79 önteszt) |
 
@@ -71,7 +71,7 @@ Indítás után **magától elindul a motor** (a „Motor indítása" gomb csak 
 megnyílik az oldal. Ami kipróbálható:
 
 - **kártyák**: nyitás, bezárás (haza), pin, jegyzet (a kártyán, helyben szerkeszthető), előnézet-kép;
-- **vezérlősáv**: négy téma, oldal-téma (auto/sötét/világos), nagyítás (`−` / `🔍 100%` / `+`), munkamenet-panel;
+- **vezérlősáv**: hét téma, oldal-téma (auto/sötét/világos), nagyítás (`−` / `🔍 100%` / `+`), munkamenet-panel;
 - **munkamenet-panel**: a napló sorai, „mennyi veszne el" (`3 süti · 5.0 kB`), a 24 órás szabály állítása
   (óra + app-zárnál törlés) és a **Takarítás most** gomb;
 - **olvasóhely**: a kártyát elhagyva és újranyitva ugyanott folytatja (`scroll.json`).
@@ -145,7 +145,7 @@ Részletek: [`docs/HU/03-MEMORIA.md`](docs/HU/03-MEMORIA.md).
 | [`docs/HU/05-DONTESEK.md`](docs/HU/05-DONTESEK.md) | Döntési napló (ADR) |
 | [`docs/HU/06-OTLETEK.md`](docs/HU/06-OTLETEK.md) | Ötletlista a követelményeken túl |
 | [`docs/HU/07-FOGALMAK.md`](docs/HU/07-FOGALMAK.md) | Fogalomtár (magyar–angol) |
-| [`docs/HU/08-DIZAJN.md`](docs/HU/08-DIZAJN.md) | Design tokenek, négy téma, kártya-anatómia |
+| [`docs/HU/08-DIZAJN.md`](docs/HU/08-DIZAJN.md) | Design tokenek, hét téma, kártya-anatómia és ikon |
 | [`docs/HU/09-CELHARDVER.md`](docs/HU/09-CELHARDVER.md) | Célgép (VECTOR) mérései, erőforrás-profilok |
 | [`docs/HU/10-MUNKAMENET.md`](docs/HU/10-MUNKAMENET.md) | Bejelentkezések életben tartása, költség-nyilvántartás, „mit veszítünk" |
 | [`docs/HU/11-OSR.md`](docs/HU/11-OSR.md) | Natív ablak vs offscreen renderelés (miért melyik) |

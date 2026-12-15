@@ -280,6 +280,9 @@ inline QString uiText(const QString& hu, const QString& lang) {
         map.insert(QStringLiteral("Szürke téma (alap)"), QStringLiteral("Grey theme (default)"));
         map.insert(QStringLiteral("Sötét téma"), QStringLiteral("Dark theme"));
         map.insert(QStringLiteral("AMOLED fekete téma"), QStringLiteral("AMOLED black theme"));
+        map.insert(QStringLiteral("Régi réz téma"), QStringLiteral("Old copper theme"));
+        map.insert(QStringLiteral("Patinás bronz téma"), QStringLiteral("Patinated bronze theme"));
+        map.insert(QStringLiteral("Vörösréz téma"), QStringLiteral("Rose copper theme"));
         map.insert(QStringLiteral("Sötét (invertálás)"), QStringLiteral("Dark (inverted)"));
         map.insert(QStringLiteral("Sötét szürke"), QStringLiteral("Dark grey"));
         map.insert(QStringLiteral("Sötét meleg"), QStringLiteral("Dark warm"));

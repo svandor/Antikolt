@@ -5,7 +5,7 @@ A „modern megjelenés" nem ízlés kérdése, hanem rendszer: közös tokenek,
 legkevésbé megerőltető nappal és este is — ezért ez a „kompromisszum nélküli" alap (a felhasználói döntés
 szerint).
 
-## 1. Négy felületi téma
+## 1. Hét felületi téma (négy alap + három antik réz)
 
 | Token | `light` | `grey` (alap) | `dark` | `amoled` |
 |---|---|---|---|---|
@@ -15,12 +15,28 @@ szerint).
 | `--text` | `#1A1A18` | `#EDEDEA` | `#E9E9E7` | `#EDEDED` |
 | `--text-muted` | `#5F5F5A` | `#A8AAAD` | `#9A9C9F` | `#9A9A9A` |
 | `--border` | `#E1E1DC` | `#44484D` | `#33363A` | `#1E1E1E` |
-| `--accent` | `#2F6FEB` | `#7FB0FF` | `#6EA8FF` | `#8AB8FF` |
+| `--accent` | `#9A5B2A` | `#D9A06A` | `#D19A63` | `#E3AE78` |
 | `--danger` | `#C23B32` | `#FF8A80` | `#F27A72` | `#FF8A80` |
 | `--ok` | `#1E7D4F` | `#7BD8A5` | `#6FD3A0` | `#7BD8A5` |
 
+A négy alaptéma accentje a **Régi réz** (`copper`, A) palettát használja. A márkanévhez tartozó három
+teljes felület — mind a hét felületi témaként választható, a téma a `ui/theme` beállításban marad meg:
+
+| Token | `copper` — Régi réz | `bronze` — Patinás bronz | `rose` — Vörösréz |
+|---|---|---|---|
+| `--bg` | `#191512` | `#171A19` | `#1B1313` |
+| `--surface` | `#221D18` | `#202423` | `#251B1B` |
+| `--surface-raised` | `#2B251F` | `#292E2C` | `#2E2322` |
+| `--text` | `#F2E9DF` | `#EFE9E2` | `#F3E9E6` |
+| `--text-muted` | `#B8A999` | `#ADA69C` | `#BBA5A0` |
+| `--border` | `#463C33` | `#454A47` | `#493B38` |
+| `--accent` | `#D9A06A` | `#C49B6B` | `#E0A08C` |
+| `--danger` | `#FF8A80` | `#FF8A80` | `#FF8A80` |
+| `--ok` | `#7BD8A5` | `#7BD8A5` | `#7BD8A5` |
+
 **Kontraszt-követelmény:** a szövegre WCAG AA (≥ 4,5:1), a nagy szövegre és az ikonokra ≥ 3:1 — ezt
-minden témára **automatikusan mérjük** (a CI-ban, egy kontraszt-számító teszttel), nem szemre.
+minden témára **automatikusan mérjük** (a CI-ban, egy kontraszt-számító teszttel), nem szemre. A hét téma
+accentje a saját hátterén is ≥ 5:1 (mérve: `--themetest`).
 
 Konténer-színek (identitás jelölése, 8 fix szín, minden témában ugyanaz):
 `#E0533D`, `#E3A008`, `#2E9E5B`, `#2F6FEB`, `#8E44AD`, `#D6336C`, `#0FA3A3`, `#6B7280`.
@@ -81,7 +97,7 @@ Balról: vissza · előre · újratöltés · **⌂ kezdőlap** · cím/kereső 
 téma-váltó (világos/szürke/sötét) · széf. Jobbról: memória-jelző (opcionális), menü.
 Magasság: 40 px; ikonok 18 px; a címmező kapja a maradék helyet.
 
-**Ahol egy gomb állapotot is jelöl, ott az ikon a felület, a szó a tooltip** (2026-11-18): a négy felületi
+**Ahol egy gomb állapotot is jelöl, ott az ikon a felület, a szó a tooltip** (2026-11-18): a hét felületi
 témát egy-egy generált ikon képviseli (a téma háttere + szövegszíne), a megnevezés a tooltipben és a
 képernyőolvasó-névben van; az oldal-sötétítés holdsarló-ikonja a menüből választható, és a **kitöltése mutatja
 az érvényes fokozatot** (üres = kikapcsolva, fekete = sötét, szürke = sötét szürke, meleg = sötét meleg).
@@ -111,7 +127,7 @@ az érvényes fokozatot** (üres = kikapcsolva, fekete = sötét, szürke = söt
 
 ## 9. A sötét oldalak (ADR-044/ADR-045)
 
-A `light`/`grey`/`dark`/`amoled` a **termék** felülete; egy weboldal világos marad, ha nincs saját sötét
+A hét felületi téma (`light`/`grey`/`dark`/`amoled`/`copper`/`bronze`/`rose`) a **termék** felülete; egy weboldal világos marad, ha nincs saját sötét
 témája. Erre való a vezérlősáv **holdsarló-ikonja** (alapból kikapcsolva, megjegyzett), aminek a menüjében
 négy fokozat van:
 
@@ -126,18 +142,22 @@ A motor egy **nevesített** stíluselemet szúr a lapba, a módváltás lecseré
 újratöltés nélkül. Nem keverendő az „Oldal-téma: auto/dark/light" gombbal, ami csak *megmondja* a lapnak, mit
 szeretne a rendszer.
 
-## 10. Az alkalmazás ikonja
+## 10. Az alkalmazás ikonja és logója
 
-Az ikon a termék alapegységét mutatja: **kártyák legyezőjét**. A hátsó kártya sötétkék, a középső világoskék,
-az első fehér — felül gradiens előnézettel (a kártya saját képe) és címsorokkal; a jobb felső világoskék
-csillag akcentus. A sötét, lekerekített tábla világos és sötét panelen is olvasható, és **nincs benne
-betűjel vagy aláhúzás**.
+Az ikon a márka jele: **antik réz asztrolábium-embléma**. A kör alakú medál a felhasználó által adott alapból
+készül: a kompozíció felső része a réz/bronz szegmensekből álló korong, közepén iránytűvel, alatta a
+`ANTIKOLT BÖNGÉSZŐ` szóvédjegy. Az **alkalmazás-ikon** a körkivágott embléma (a sarkai átlátszók, így világos
+és sötét panelen is medálként olvasható). A 16/24 px-es méretekhez a rajz egyszerűsített vektorváltozata
+készül (vékonyabb részletek nélkül, nagyobb iránytűvel); a **logó** a vízszintes lockup (embléma + szóvédjegy),
+a Store csempék és a SplashScreen ehhez használják.
 
-- vektoros forrás: `assets/antikolt.svg` (32 px és felette), `assets/antikolt-small.svg` (16/24 px: kevesebb
-  vonal, nagyobb első kártya, hogy a kártyaköteg a panelen és a címsorban is felismerhető maradjon);
+- alapkép: `assets/source/antikolt-medallion-base.jpg` (2048×2048; a szóvédjegy és az embléma forrása);
+- származtatott források: `assets/antikolt-emblem.png` (körkivágás, 1024×1024), `assets/antikolt-logo.png`
+  (vízszintes lockup, 1600×560, átlátszó háttérrel), `assets/antikolt-emblem-small.svg` (16/24 px);
 - generált készletek: `assets/antikolt.ico` (16/24/32/48/64/128/256, PNG-tömörített keretek),
   `packaging/linux/icons/antikolt-{16,24,32,48,64,128,256,512}.png`, a Store-csempék és a SplashScreen a
-  `packaging/msix/assets/` alatt; a Linux-csomag a `hicolor/scalable/apps/antikolt.svg`-t is telepíti;
+  `packaging/msix/assets/` alatt; a Linux-csomag a 16–512 px-es PNG-ket telepíti (a részletes embléma
+  raszteres, ezért nincs scalable SVG);
 - újragenerálás: `python3 scripts/make-icons.py` (ellenőrzés: `--check`); a script `cairosvg` + Pillow
   csomagot kér, csak fejlesztésidőben;
 - a `--selftest` továbbra is `icon=ok`-ot ír; a telepített Linux-héj a hicolor készletből tölti a témajelvényt.

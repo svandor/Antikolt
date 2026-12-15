@@ -96,6 +96,12 @@ const EN = {
   "Szürke téma": "Grey theme",
   "Sötét téma": "Dark theme",
   "AMOLED téma": "AMOLED theme",
+  "Régi réz": "Old copper",
+  "Régi réz téma": "Old copper theme",
+  "Patinás bronz": "Patinated bronze",
+  "Patinás bronz téma": "Patinated bronze theme",
+  "Vörösréz": "Rose copper",
+  "Vörösréz téma": "Rose copper theme",
   "Memória-állapot (a böngésző méri)": "Memory status (measured by the browser)",
   "Kitűzve": "Pinned",
   "Kártyák": "Cards",
@@ -1773,7 +1779,7 @@ class HomePage {
   }
 
   setTheme(theme) {
-    if (!["light", "grey", "dark", "amoled"].includes(theme)) return;
+    if (!["light", "grey", "dark", "amoled", "copper", "bronze", "rose"].includes(theme)) return;
     document.documentElement.setAttribute("data-theme", theme);
     try {
       localStorage.setItem("antikolt.theme", theme);
@@ -1829,6 +1835,9 @@ class HomePage {
       grey: ["Szürke (alap)", "Szürke téma"],
       dark: ["Sötét", "Sötét téma"],
       amoled: ["AMOLED", "AMOLED téma"],
+      copper: ["Régi réz", "Régi réz téma"],
+      bronze: ["Patinás bronz", "Patinás bronz téma"],
+      rose: ["Vörösréz", "Vörösréz téma"],
     };
     document.querySelectorAll("[data-theme-set]").forEach((button) => {
       const pair = themeLabels[button.dataset.themeSet];

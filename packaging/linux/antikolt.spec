@@ -89,8 +89,6 @@ for size in 16 24 32 48 64 128 256 512; do
   install -Dm644 packaging/linux/icons/antikolt-${size}.png \
     %{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/antikolt.png
 done
-install -Dm644 assets/antikolt.svg \
-  %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/antikolt.svg
 install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD-PARTY-NOTICES.txt
 
 %files
@@ -112,7 +110,6 @@ install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD
 %{_datadir}/antikolt/home/
 %{_datadir}/applications/antikolt.desktop
 %{_datadir}/icons/hicolor/*/apps/antikolt.png
-%{_datadir}/icons/hicolor/scalable/apps/antikolt.svg
 
 %post
 update-desktop-database -q %{_datadir}/applications 2>/dev/null || :

@@ -185,16 +185,23 @@ QString asJavaScriptStringLiteral(const QString& text) {
     return escaped;
 }
 
-// Keep these in sync with docs/HU/08-DIZAJN.md §1. A mismatch is a review finding, not a taste
-// question: the documentation is the specification.
+// Keep these in sync with docs/HU/08-DIZAJN.md §1 and home/app.css. A mismatch is a review finding,
+// not a taste question: the documentation is the specification. The four surface themes carry the
+// "Régi réz" accent; the three copper themes are full surfaces of their own (S172).
 const ThemePalette kLight{
-    "#F7F7F5", "#FFFFFF", "#FFFFFF", "#1A1A18", "#5F5F5A", "#E1E1DC", "#2F6FEB", "#1E7D4F", "#C23B32"};
+    "#F7F7F5", "#FFFFFF", "#FFFFFF", "#1A1A18", "#5F5F5A", "#E1E1DC", "#9A5B2A", "#1E7D4F", "#C23B32"};
 const ThemePalette kGrey{
-    "#2E3134", "#35383C", "#3C4045", "#EDEDEA", "#A8AAAD", "#44484D", "#7FB0FF", "#7BD8A5", "#FF8A80"};
+    "#2E3134", "#35383C", "#3C4045", "#EDEDEA", "#A8AAAD", "#44484D", "#D9A06A", "#7BD8A5", "#FF8A80"};
 const ThemePalette kDark{
-    "#1C1D1F", "#232527", "#2A2C2F", "#E9E9E7", "#9A9C9F", "#33363A", "#6EA8FF", "#6FD3A0", "#F27A72"};
+    "#1C1D1F", "#232527", "#2A2C2F", "#E9E9E7", "#9A9C9F", "#33363A", "#D19A63", "#6FD3A0", "#F27A72"};
 const ThemePalette kAmoled{
-    "#000000", "#0A0A0A", "#121212", "#EDEDED", "#9A9A9A", "#1E1E1E", "#8AB8FF", "#7BD8A5", "#FF8A80"};
+    "#000000", "#0A0A0A", "#121212", "#EDEDED", "#9A9A9A", "#1E1E1E", "#E3AE78", "#7BD8A5", "#FF8A80"};
+const ThemePalette kCopper{
+    "#191512", "#221D18", "#2B251F", "#F2E9DF", "#B8A999", "#463C33", "#D9A06A", "#7BD8A5", "#FF8A80"};
+const ThemePalette kBronze{
+    "#171A19", "#202423", "#292E2C", "#EFE9E2", "#ADA69C", "#454A47", "#C49B6B", "#7BD8A5", "#FF8A80"};
+const ThemePalette kRose{
+    "#1B1313", "#251B1B", "#2E2322", "#F3E9E6", "#BBA5A0", "#493B38", "#E0A08C", "#7BD8A5", "#FF8A80"};
 
 /// The painter's own size for the generated icons: Qt scales them down for the toolbar, so they are drawn once
 /// at a size that survives High DPI instead of being a bitmap of the wrong size.
@@ -292,6 +299,18 @@ QString themeLabel(const QString& theme) {
     if (theme == QStringLiteral("dark")) {
         return QStringLiteral("Sötét téma");
     }
+    if (theme == QStringLiteral("amoled")) {
+        return QStringLiteral("AMOLED fekete téma");
+    }
+    if (theme == QStringLiteral("copper")) {
+        return QStringLiteral("Régi réz téma");
+    }
+    if (theme == QStringLiteral("bronze")) {
+        return QStringLiteral("Patinás bronz téma");
+    }
+    if (theme == QStringLiteral("rose")) {
+        return QStringLiteral("Vörösréz téma");
+    }
     return QStringLiteral("AMOLED fekete téma");
 }
 
@@ -339,6 +358,15 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         if (lang == QStringLiteral("en") || lang == QStringLiteral("hu")) {
             language_ = lang;
         }
+    }
+
+    // The surface theme is a user preference too (S172: the copper family joined the four surface themes).
+    // Read it before the toolbar builds so the right button starts checked; tests that call applyTheme()
+    // directly do not write this setting, only the two user gestures below do.
+    {
+        QSettings settings;
+        const QString stored = settings.value(QStringLiteral("ui/theme")).toString();
+        currentTheme_ = themeNames().contains(stored) ? stored : QStringLiteral("grey");
     }
 
     buildToolBar();
@@ -439,7 +467,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
 
     setStatus(t(QStringLiteral("motor: nincs elindítva · kártyák: 0")));
-    applyTheme(QStringLiteral("grey"));
+    applyTheme(currentTheme_);
 
     // The icon in the notification area: the same picture the shortcut carries, alive exactly as long as
     // this process is (ADR-043).
@@ -804,7 +832,8 @@ void MainWindow::closeLiveCard() {
 
 QStringList MainWindow::themeNames() {
     return {QStringLiteral("light"), QStringLiteral("grey"), QStringLiteral("dark"),
-            QStringLiteral("amoled")};
+            QStringLiteral("amoled"), QStringLiteral("copper"), QStringLiteral("bronze"),
+            QStringLiteral("rose")};
 }
 
 ThemePalette MainWindow::paletteFor(const QString& theme) {
@@ -816,6 +845,15 @@ ThemePalette MainWindow::paletteFor(const QString& theme) {
     }
     if (theme == QStringLiteral("amoled")) {
         return kAmoled;
+    }
+    if (theme == QStringLiteral("copper")) {
+        return kCopper;
+    }
+    if (theme == QStringLiteral("bronze")) {
+        return kBronze;
+    }
+    if (theme == QStringLiteral("rose")) {
+        return kRose;
     }
     // Grey is the default (ADR-012): the least tiring theme day and night.
     return kGrey;
@@ -873,6 +911,13 @@ bool MainWindow::applyTheme(const QString& theme) {
     // The remembered theme is the one being applied — set before anything reads it, or the page would always
     // receive the *previous* choice (measured: the grid lagged exactly one click behind the toolbar).
     currentTheme_ = theme;
+    // Programmatic applies (the self test, a restored preference) still move the checkmark; the buttons are
+    // not a QButtonGroup, so the exclusivity is maintained here.
+    for (const QString& name : themeNames()) {
+        if (QToolButton* button = theme_buttons_.value(name)) {
+            button->setChecked(name == currentTheme_);
+        }
+    }
 
     // The grid is the product's own page and has a theme attribute of its own: the toolbar's choice is the
     // one the user made, so the page follows it instead of keeping a second, disagreeing switch.
@@ -3669,8 +3714,14 @@ void MainWindow::buildToolBar() {
         connect(button, &QToolButton::clicked, this, [this, name, action] {
             action->setChecked(true);
             applyTheme(name);
+            QSettings settings;
+            settings.setValue(QStringLiteral("ui/theme"), name);
         });
-        connect(action, &QAction::triggered, this, [this, name] { applyTheme(name); });
+        connect(action, &QAction::triggered, this, [this, name] {
+            applyTheme(name);
+            QSettings settings;
+            settings.setValue(QStringLiteral("ui/theme"), name);
+        });
     }
     toolbar->addWidget(themeGroup);
 }
