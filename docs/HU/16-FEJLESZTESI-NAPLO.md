@@ -54,6 +54,10 @@ rpm2cpio + kibontás → a kibontott /usr/bin/antikolt-shell --selftest (idegen 
   home=ok url=file:///…/usr/share/antikolt/home/index.html · core=ok path=…/usr/libexec/antikolt/antikolt-core-service
   a kibontott példány Xvfb-n: a rács 3 kártyával, a státuszban „motor: CEF (beágyazott kártya)”
   (a korábbi minta-híd helyett), a súgó az OSR-t mondja; függőleges átméretezés után is a rács rajzol
+telepítés után (dnf reinstall, felhasználói jelszóval) → Kész!; rpm -V --nouser --nogroup antikolt → exit 0
+telepített /usr/bin/antikolt-shell --selftest (idegen cwd, izolált HOME):
+  home=ok url=file:///usr/share/antikolt/home/index.html · core=ok path=/usr/libexec/antikolt/antikolt-core-service
+telepített példány Xvfb-n: a rács 3 kártyával; függőleges átméretezés (1000×700 → 1280×790) után is a rács
 ```
 
 ### Ami kiderült
@@ -65,16 +69,17 @@ rpm2cpio + kibontás → a kibontott /usr/bin/antikolt-shell --selftest (idegen 
 2. **A telepített elrendezés külön mérés.** A forrásfából futtatott teszt zöld volt, miközben a telepített
    példány `about:blank`-re esett: a fejlesztői `../../../home` és a `cwd/home` a telepített `bin/` alól nem
    talál semmit. Ezért került a kapuba a stage-elt `cmake --install` és a `home=`/`core=` kiíratás.
-3. **A `sudo dnf reinstall` a munkamenetben nem futott le:** a `/` a DSH-sandboxból csak olvasható, a
-   terminálpanel jelszókérése nem érkezett meg. A csomag a `rpmbuild/RPMS/x86_64/` alatt kész, a
-   kibontott példányon minden fenti mérés lefutott; a telepítés a felhasználó jelszavával egy sor.
+3. **A `dnf reinstall` a felhasználó jelszavával lefutott**, és a mérés a telepített példányon is
+   megismételhető: `rpm -V --nouser --nogroup antikolt` → exit 0, a telepített
+   `/usr/bin/antikolt-shell --selftest` → `home=ok url=file:///usr/share/antikolt/home/index.html`,
+   `core=ok path=/usr/libexec/antikolt/antikolt-core-service`. A `/` a DSH-sandboxból továbbra is csak
+   olvasható; a terminálpanel jelszókérése a telepítést elvégezte.
 
 ### Ami továbbra is nyitott
 
-- A javított RPM **telepítése a valódi rendszerre** (`sudo dnf reinstall rpmbuild/RPMS/x86_64/antikolt-0.9.0-1.fc44.x86_64.rpm`)
-  — a sandboxból nem írható a `/`, a terminálpanel jelszókérése nyitva maradt.
-- A `home/`-ot a `dist/linux` hordozható fa is tartalmazza (a `dist/` gitignore-olt), így jelszó nélkül is
-  kipróbálható.
+- A hordozható `dist/linux` fa (a `dist/` gitignore-olt) ugyanezt tartalmazza, így jelszó nélküli
+  kipróbálásra is jó.
+- A kiadói GPG-aláírás és a repo-meta a 169. szelet nyitott tétele marad.
 
 ## 2026-12-15 (százhatvankilencedik szelet) — az RPM build (M8)
 
