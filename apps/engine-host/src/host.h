@@ -92,6 +92,11 @@ struct HostConfig {
     /// What the container's pages may ask for: permission name → `allow` / `deny`. Anything not in the map is denied,
     /// because this host has no prompt surface: a silent grant would be worse than a silent refusal.
     std::map<std::string, std::string> permissions;
+    /// The process command line (main's argc/argv). On Linux CEF reads the command line from `CefMainArgs`,
+    /// so both the browser process and the child processes need the real argv — a child process launched
+    /// with an empty one never sees `--type=renderer` and exits as if it were the browser (S167).
+    int argc = 0;
+    char** argv = nullptr;
 };
 
 /// State shared by the window procedure, the browser callbacks and the pump loop.
@@ -482,7 +487,8 @@ int RunEngineHostServer(const HostConfig& config);
 
 /// CEF re-launches this executable for its helper processes (`--type=renderer`, `--type=gpu-process`,
 /// `--type=utility`). Those processes must reach `CefExecuteProcess` before anything else touches
-/// their command line: the browser's own argument parser must never see them.
-int RunCefSubprocess();
+/// their command line: the browser's own argument parser must never see them. `argc`/`argv` are passed
+/// through so CEF can see `--type=…` on Linux (CefMainArgs), where it does not read the OS command line.
+int RunCefSubprocess(int argc, char** argv);
 
 }  // namespace antikolt

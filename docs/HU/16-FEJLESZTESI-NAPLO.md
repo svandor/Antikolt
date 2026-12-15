@@ -34,6 +34,8 @@ cargo test --all          → 188 zöld: 91 + 69 + 12 + 1 + 15   (a 2 DPAPI-tesz
 cmake -S . -B build && cmake --build build   → antikolt-shell 25 274 232 B · antikolt-engine-host 31 562 288 B
 QT_QPA_PLATFORM=offscreen build/apps/desktop-shell/antikolt-shell --selftest
                           → platform=offscreen icon=ok quick=1 os=Nobara screens=1 dpr=1; 4 téma ok; exit 0
+DISPLAY=… ANTIKOLT_ENGINE_DISABLE_GPU=1 build/apps/engine-host/antikolt-engine-host --selftest
+                          → load=ok status=200 title=Antikolt selftest; osr first paint 1280x800; exit 0
 ```
 
 ### Ami kiderült (a CEF Linux csapdái — drágán, ne fuss újra bele)
@@ -45,17 +47,17 @@ QT_QPA_PLATFORM=offscreen build/apps/desktop-shell/antikolt-shell --selftest
 2. **A CEF a `CHECK_C_COMPILER_FLAG`-hez C nyelvet követel** — `LANGUAGES CXX` mellett a configure elhasal.
 3. **Xvfb az NVIDIA EGL-stackkel összeomlik** (`double free` a libdrm-ben); `LIBGL_ALWAYS_SOFTWARE=1` +
    Mesa EGL-vendor kell hozzá.
-4. **A Chromium gyermekfolyamatai (renderer/GPU/network) ebben a harnessben nem indulnak**: a DSH
-   `bash`/`terminal` toolja `bwrap` + Landlock alatt fut, ami a Chromium mojo platform-csatornáját és a
-   crashpad csövét blokkolja — a gyermekfolyamatok `exit 0xFF00`-zal (65280) halnak el, akár `sudo` alatt is.
-   A motorház **főfolyamata** rendben indul (ICU, OSR-böngésző, partíció), csak a segédfolyamatok nem.
+4. **A gyermekfolyamatok (renderer/GPU/network) `exit 0xFF00`-zal haltak el** — nem a DSH-sandbox, hanem egy
+   Linux-hiba a saját kódban: a `RunCefSubprocess` `CefMainArgs(0, nullptr)`-t adott át, így a CEF **üres
+   parancssort** látott, nem ismerte fel a `--type=renderer`-t, és a gyermekfolyamat a böngészőfolyamat
+   ágán futva `-1`-gyel (255) lépett ki. Javítás: az `argc`/`argv` végig a `CefMainArgs`-ba (mind az öt
+   híváshelyen); a live sessionben is ez volt a hiba, nem a sandbox. Utána: `load=ok`, `osr first paint`.
 
 ### Ami továbbra is nyitott
 
-- **Az engine `--selftest` teljes zöldje a harnessben nem mérhető** (a fenti 4. pont) — a bootstrap is a
-  **live KDE/Wayland sessiont** jelöli végső próbaként; a GPU-utat (a Windows 0x80000003 párja) külön,
-  nem-blokkolóan kell mérni.
-- S168 (OSR paint → QImage + bemenet-továbbítás) és S169 (RPM spec + desktop + ikon + GPG repo-meta).
+- S168 (OSR paint → QImage + bemenet-továbbítás) — a `CefRenderHandler` és a `SetAsWindowless` már megvan,
+  az `OnPaint` egyelőre csak számol (`osr first paint`); a puffert a héjnak még nem adja át.
+- S169 teljes `rpmbuild` + telepítés-teszt (a spec + desktop + ikon kész, `rpmlint` 0 hiba).
 
 ## 2026-11-24 (százhatvanhatodik szelet) — a teljes HU→EN dokumentáció-fordítás (M8)
 

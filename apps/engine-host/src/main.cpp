@@ -203,13 +203,15 @@ int main(int argc, char* argv[]) {
     // GPU/utility processes and CEF then aborts with "GPU process isn't usable".
     for (int i = 1; i < argc; ++i) {
         if (std::strncmp(argv[i], "--type=", 7) == 0) {
-            return antikolt::RunCefSubprocess();
+            return antikolt::RunCefSubprocess(argc, argv);
         }
     }
 
     antikolt::HostConfig config;
     config.exe_path = ExecutablePath();
     config.user_data_path = DefaultUserDataPath();
+    config.argc = argc;
+    config.argv = argv;
 
     bool selftest = false;
     bool partition_test = false;

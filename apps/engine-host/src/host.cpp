@@ -162,7 +162,7 @@ bool InitializeCef(const HostConfig& config, CefRefPtr<EngineApp> app) {
 #ifdef _WIN32
     CefMainArgs main_args(GetModuleHandleW(nullptr));
 #else
-    CefMainArgs main_args(0, nullptr);
+    CefMainArgs main_args(config.argc, config.argv);
 #endif
     CefSettings settings;
     CefString(&settings.browser_subprocess_path).FromString(config.exe_path);
@@ -3161,11 +3161,13 @@ HWND CreateHostWindow(const HostConfig& config) {
 }
 #endif
 
-int RunCefSubprocess() {
+int RunCefSubprocess(int argc, char** argv) {
 #ifdef _WIN32
     CefMainArgs main_args(GetModuleHandleW(nullptr));
 #else
-    CefMainArgs main_args(0, nullptr);
+    // Linux CEF reads the command line from CefMainArgs — pass the real argv so `CefExecuteProcess`
+    // sees `--type=renderer` etc. An empty argv made every child process exit as the browser (S167).
+    CefMainArgs main_args(argc, argv);
 #endif
     CefRefPtr<EngineApp> app(new EngineApp());
     return CefExecuteProcess(main_args, app.get(), nullptr);
@@ -3199,7 +3201,7 @@ int RunViewsTest(const HostConfig& config) {
 #ifdef _WIN32
     CefMainArgs main_args(GetModuleHandleW(nullptr));
 #else
-    CefMainArgs main_args(0, nullptr);
+    CefMainArgs main_args(config.argc, config.argv);
 #endif
     CefRefPtr<EngineApp> app(new EngineApp());
     const int subprocess_code = CefExecuteProcess(main_args, app.get(), nullptr);
@@ -3286,7 +3288,7 @@ int RunEngineHost(const HostConfig& config) {
 #ifdef _WIN32
     CefMainArgs main_args(GetModuleHandleW(nullptr));
 #else
-    CefMainArgs main_args(0, nullptr);
+    CefMainArgs main_args(config.argc, config.argv);
 #endif
     CefRefPtr<EngineApp> app(new EngineApp());
     const int subprocess_code = CefExecuteProcess(main_args, app.get(), nullptr);
@@ -3726,7 +3728,7 @@ int RunEngineHostServer(const HostConfig& config) {
 #ifdef _WIN32
     CefMainArgs main_args(GetModuleHandleW(nullptr));
 #else
-    CefMainArgs main_args(0, nullptr);
+    CefMainArgs main_args(config.argc, config.argv);
 #endif
     CefRefPtr<EngineApp> app(new EngineApp());
     const int subprocess_code = CefExecuteProcess(main_args, app.get(), nullptr);

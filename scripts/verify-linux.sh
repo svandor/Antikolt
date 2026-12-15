@@ -13,6 +13,13 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Rust lives in the workspace (gitignored .cargo/.rustup); the system has no rustup install.
+if [[ -d ".cargo/bin" ]]; then
+  export RUSTUP_HOME="${RUSTUP_HOME:-$PWD/.rustup}"
+  export CARGO_HOME="${CARGO_HOME:-$PWD/.cargo}"
+  export PATH="$CARGO_HOME/bin:$PATH"
+fi
+
 # The CEF binary distribution (gitignored cef/ directory), or CEF_ROOT from the environment.
 CEF_ROOT="${CEF_ROOT:-$(ls -d cef/cef_binary_*_linux64* 2>/dev/null | head -1 || true)}"
 if [[ -z "${CEF_ROOT}" ]]; then
