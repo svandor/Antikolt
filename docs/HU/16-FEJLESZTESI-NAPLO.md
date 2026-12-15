@@ -17,7 +17,7 @@ cseréli, a négy alaptéma accentjét rézre váltja, és három új, teljes an
   **`assets/antikolt-emblem-small.svg`**-je kézzel egyszerűsített medál (nagyobb iránytű, kevesebb vonal).
   A régi kártyás `assets/antikolt.svg` / `antikolt-small.svg` törölve.
 - **`scripts/make-icons.py`:** újraírva a medálra: kivágja az emblémát és a szóvédjegyet (luminancia-alapú
-  alpha), legyártja az embémát és a lockupot, majd az ICO-t, a Linux hicolor PNG-ket (16–512) és a MSIX
+  alpha), legyártja az emblémát és a lockupot, majd az ICO-t, a Linux hicolor PNG-ket (16–512) és a MSIX
   csempéket/SplashScreen-t. A `--check` az új forrásokat és a méreteket is ellenőrzi.
 - **`apps/desktop-shell/src/main_window.cpp`:** a négy alaptéma accentje a Régi réz (A) paletta; új témák:
   `copper` (Régi réz), `bronze` (Patinás bronz), `rose` (Vörösréz). Hét témagomb, a témaválasztás a
@@ -52,6 +52,12 @@ rpmbuild -bb (scripts/build-rpm.sh) → exit 0
   rpm -qlp → 8 hicolor PNG (16x16 … 512x512); scalable SVG nincs
   a fejlesztői build Xvfb-n, `ui/theme=copper` beállítással: réz chrome, a rács hét témagombja;
   a rács saját „Patinás bronz” gombja kattintásra átvált (bronze háttér)
+telepítés után (dnf reinstall, felhasználói jelszóval) → Kész!; rpm -V --nouser --nogroup antikolt → exit 0
+  /usr/share/icons/hicolor/256x256/apps/antikolt.png sha256 = a repóbeli antikolt-256.png-é (7f8ebce8…)
+  a scalable SVG eltűnt a rendszerről
+  telepített /usr/bin/antikolt-shell --selftest (xcb, izolált HOME) → icon=ok · home=ok · core=ok · 7 téma ok
+  telepített --themetest (/usr/libexec/antikolt/antikolt-engine-host) → theme_check=ok · grid_theme=ok
+  az ablak _NET_WM_ICON tulajdonsága kitöltve (16×16)
 ```
 
 ### Ami kiderült
@@ -63,11 +69,14 @@ rpmbuild -bb (scripts/build-rpm.sh) → exit 0
    verdiktet); izolált HOME-mal 16 s alatt lefut. Ezért a Linux-kapu izolált HOME-ot és timeoutot használ.
 3. **A self testek nem írhatják felül a felhasználó témáját:** a `ui/theme` mentése csak a toolbar gombjának
    és a hozzá tartozó actionnek a kattintásakor történik.
+4. **Az `icon=` sor platformfüggő:** a `QIcon::fromTheme("antikolt")` a `QT_QPA_PLATFORM=offscreen` alatt
+   `icon=missing`-et ad (nincs platform-ikontéma), `xcb`/KDE alatt `icon=ok`, és a telepített ablak
+   `_NET_WM_ICON`-ja kitöltött. A felhasználói felületet ez nem érinti; a headless self test ne várjon ikont
+   a témából.
 
 ### Ami továbbra is nyitott
 
-- A 172. szelet RPM-jének **telepítése a valódi rendszerre** (a terminálpanel jelszókérése a szelet végén
-  nyitva volt); utána a telepített `--selftest` / `--themetest` és a hicolor ikonok ellenőrzése.
+- A kiadói GPG-aláírás és a repo-meta a 169. szelet nyitott tétele marad.
 
 ## 2026-12-15 (százhetvenegyedik szelet) — új alkalmazásikon
 
