@@ -3672,6 +3672,31 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
             return;
         }
         link.Reply(command.id);
+    } else if (command.op == "key") {
+        // S168: forward the user's keyboard to the windowless surface. `down` is RAWKEYDOWN, `char` is
+        // the text event that actually inserts the character, `up` is KEYUP.
+        if (!state.browser || !state.browser->GetHost()) {
+            link.ReplyError(command.id, "surface_not_found", "no live surface");
+            return;
+        }
+        CefKeyEvent key;
+        if (command.key_kind == "down") {
+            key.type = KEYEVENT_RAWKEYDOWN;
+        } else if (command.key_kind == "up") {
+            key.type = KEYEVENT_KEYUP;
+        } else if (command.key_kind == "char") {
+            key.type = KEYEVENT_CHAR;
+        } else {
+            link.ReplyError(command.id, "invalid_argument", "unknown key kind");
+            return;
+        }
+        key.windows_key_code = command.key_code;
+        key.native_key_code = command.key_code;
+        key.modifiers = static_cast<uint32_t>(command.key_modifiers);
+        key.character = static_cast<char16_t>(command.key_char);
+        key.unmodified_character = key.character;
+        state.browser->GetHost()->SendKeyEvent(key);
+        link.Reply(command.id);
     } else if (command.op == "install_bridge") {
         // Same race as `navigate`: the shell sends `install_bridge` right after `create_surface`, while the
         // browser is still being created. The flag alone is enough when there is no browser yet — `OnLoadEnd`

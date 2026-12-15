@@ -125,6 +125,10 @@ public:
     /// `up` or `wheel`; `button` is 0=left, 1=right, 2=middle; the delta is the wheel tick in pixels.
     void pointer(qint64 surface, const QString& kind, int x, int y, int button, int modifiers,
                  int deltaX, int deltaY, ReplyHandler handler = {});
+    /// Forward a key event to the windowless surface (`key`, S168): `kind` is `down`, `up` or `char`;
+    /// `keyCode` is the Windows virtual key code; `keyChar` the UTF-16 character (for `char`).
+    void key(qint64 surface, const QString& kind, int keyCode, int modifiers, int keyChar,
+             ReplyHandler handler = {});
     /// Set the page zoom (`set_zoom`), 100 is the default; the viewport reflows (ADR-038).
     void setZoom(qint64 surface, int factorPercent, ReplyHandler handler = {});
     /// Emulate the page's `prefers-color-scheme` (`auto` clears it): `dark` or `light` (ADR-037).

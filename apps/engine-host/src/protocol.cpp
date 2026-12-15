@@ -260,6 +260,10 @@ bool ParseCommand(const std::string& payload, Command* out) {
     out->pointer_modifiers = static_cast<int>(GetNumber(message, "modifiers"));
     out->pointer_delta_x = static_cast<int>(GetNumber(message, "delta_x"));
     out->pointer_delta_y = static_cast<int>(GetNumber(message, "delta_y"));
+    out->key_kind = GetString(message, "key_kind");
+    out->key_code = static_cast<int>(GetNumber(message, "key_code"));
+    out->key_modifiers = static_cast<int>(GetNumber(message, "key_modifiers"));
+    out->key_char = static_cast<int>(GetNumber(message, "key_char"));
     return true;
 }
 

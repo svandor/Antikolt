@@ -125,6 +125,12 @@ struct Command {
     int pointer_modifiers = 0;
     int pointer_delta_x = 0;
     int pointer_delta_y = 0;
+    /// Keyboard input (`key`, S168): `key_kind` is `down`, `up` or `char`; `key_code` is the Windows
+    /// virtual key code; `key_char` is the UTF-16 character (for `char`). `key_modifiers` is EVENTFLAG_*.
+    std::string key_kind;
+    int key_code = 0;
+    int key_modifiers = 0;
+    int key_char = 0;
 };
 
 /// Upper bound for one frame. Mirrors antikolt_ipc::MAX_FRAME_BYTES.

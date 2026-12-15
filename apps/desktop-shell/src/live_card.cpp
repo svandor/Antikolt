@@ -4,6 +4,7 @@
 
 #include <QFocusEvent>
 #include <QGuiApplication>
+#include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QResizeEvent>
@@ -42,6 +43,45 @@ int cefButton(Qt::MouseButton button) {
         default:
             return 0;  // LeftButton
     }
+}
+
+/// Qt key → the Windows virtual key code CEF expects (the DOM `keydown` code). The common keys only;
+/// anything without a mapping returns 0 and is dropped rather than mis-typed.
+int windowsKeyCode(Qt::Key key) {
+    switch (key) {
+        case Qt::Key_Space: return 0x20;   // VK_SPACE
+        case Qt::Key_Return:
+        case Qt::Key_Enter: return 0x0D;   // VK_RETURN
+        case Qt::Key_Escape: return 0x1B;  // VK_ESCAPE
+        case Qt::Key_Tab:
+        case Qt::Key_Backtab: return 0x09; // VK_TAB
+        case Qt::Key_Backspace: return 0x08;  // VK_BACK
+        case Qt::Key_Delete: return 0x2E;  // VK_DELETE
+        case Qt::Key_Insert: return 0x2D;  // VK_INSERT
+        case Qt::Key_Home: return 0x24;    // VK_HOME
+        case Qt::Key_End: return 0x23;     // VK_END
+        case Qt::Key_PageUp: return 0x21;  // VK_PRIOR
+        case Qt::Key_PageDown: return 0x22;// VK_NEXT
+        case Qt::Key_Left: return 0x25;    // VK_LEFT
+        case Qt::Key_Up: return 0x26;      // VK_UP
+        case Qt::Key_Right: return 0x27;   // VK_RIGHT
+        case Qt::Key_Down: return 0x28;    // VK_DOWN
+        case Qt::Key_Shift: return 0x10;   // VK_SHIFT
+        case Qt::Key_Control: return 0x11; // VK_CONTROL
+        case Qt::Key_Alt: return 0x12;     // VK_MENU
+        default:
+            break;
+    }
+    if (key >= Qt::Key_A && key <= Qt::Key_Z) {
+        return 'A' + (key - Qt::Key_A);
+    }
+    if (key >= Qt::Key_0 && key <= Qt::Key_9) {
+        return '0' + (key - Qt::Key_0);
+    }
+    if (key >= Qt::Key_F1 && key <= Qt::Key_F24) {
+        return 0x70 + (key - Qt::Key_F1);  // VK_F1 = 0x70
+    }
+    return 0;
 }
 
 }  // namespace
@@ -198,6 +238,35 @@ void LiveCard::wheelEvent(QWheelEvent* event) {
         engine_->pointer(surface_, QStringLiteral("wheel"), event->position().x(),
                          event->position().y(), 0, cefModifiers(event->modifiers()),
                          event->angleDelta().x(), event->angleDelta().y());
+    }
+}
+
+void LiveCard::keyPressEvent(QKeyEvent* event) {
+    QWidget::keyPressEvent(event);
+    if (engine_ == nullptr || surface_ <= 0) {
+        return;
+    }
+    const int modifiers = cefModifiers(event->modifiers());
+    const int vk = windowsKeyCode(static_cast<Qt::Key>(event->key()));
+    if (vk != 0) {
+        engine_->key(surface_, QStringLiteral("down"), vk, modifiers, 0);
+    }
+    // The text event inserts the actual character (including Shift-modified and non-ASCII ones).
+    const QString text = event->text();
+    if (!text.isEmpty()) {
+        const int code = vk != 0 ? vk : text.at(0).unicode();
+        engine_->key(surface_, QStringLiteral("char"), code, modifiers, text.at(0).unicode());
+    }
+}
+
+void LiveCard::keyReleaseEvent(QKeyEvent* event) {
+    QWidget::keyReleaseEvent(event);
+    if (engine_ == nullptr || surface_ <= 0) {
+        return;
+    }
+    const int vk = windowsKeyCode(static_cast<Qt::Key>(event->key()));
+    if (vk != 0) {
+        engine_->key(surface_, QStringLiteral("up"), vk, cefModifiers(event->modifiers()), 0);
     }
 }
 

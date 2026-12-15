@@ -350,6 +350,17 @@ void EngineClient::pointer(qint64 surface, const QString& kind, int x, int y, in
     send(QStringLiteral("pointer"), fields, std::move(handler));
 }
 
+void EngineClient::key(qint64 surface, const QString& kind, int keyCode, int modifiers, int keyChar,
+                       ReplyHandler handler) {
+    QJsonObject fields;
+    fields.insert(QStringLiteral("surface"), static_cast<double>(surface));
+    fields.insert(QStringLiteral("key_kind"), kind);
+    fields.insert(QStringLiteral("key_code"), keyCode);
+    fields.insert(QStringLiteral("key_modifiers"), modifiers);
+    fields.insert(QStringLiteral("key_char"), keyChar);
+    send(QStringLiteral("key"), fields, std::move(handler));
+}
+
 void EngineClient::setZoom(qint64 surface, int factorPercent, ReplyHandler handler) {
     QJsonObject fields;
     fields.insert(QStringLiteral("surface"), static_cast<double>(surface));
