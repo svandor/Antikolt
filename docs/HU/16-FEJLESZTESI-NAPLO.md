@@ -3,6 +3,50 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhetvenegyedik szelet) — új alkalmazásikon
+
+A régi jelvény egy aláhúzott nagy „A” volt; a kártya-alapú termékhez nem illett, és a felhasználó jelezte,
+hogy nem jó. Az új ikon **kártyák legyezője**: sötétkék és világoskék hátsó kártyák, elöl fehér kártya gradiens
+előnézettel és címsorokkal, a jobb felső sarokban világoskék csillag, mindez sötét, lekerekített táblán. Betű
+és aláhúzás nincs benne.
+
+### Mi változott
+
+- **`assets/antikolt.svg`** (fő vektoros forrás, 32 px és felette) és **`assets/antikolt-small.svg`**
+  (16/24 px: kevesebb belső vonal, nagyobb első kártya) — a régi `assets/antikolt.ico` mellé kerültek.
+- **`assets/antikolt.ico`:** újraépítve 16/24/32/48/64/128/256 méretre, PNG-tömörített keretekkel.
+- **`packaging/linux/icons/antikolt-{16,24,32,48,64,128,256,512}.png`:** a Linux-hicolor készlet; a 24 és a
+  512 új méret, a régi 16–256 mind cserélve.
+- **`packaging/msix/assets/`:** a Store/Square/Splash/Wide csempék az új ikonnal (a csempék sötét gradiens
+  háttéren, középen az ikonnal; a 620×300-as SplashScreen is).
+- **`scripts/make-icons.py`:** egyetlen forrásból generálja az összes rasztert (cairosvg + Pillow), és
+  `--check` módban ellenőrzi a fájlok létét, méretét és az ICO keretlistáját. Fejlesztői eszköz, a build nem
+  függ tőle.
+- **`packaging/linux/antikolt.spec`:** a hicolor-loop 16/24/32/48/64/128/256/512, és a csomag telepíti a
+  **scalable SVG**-t is (`hicolor/scalable/apps/antikolt.svg`).
+- **`docs/HU/08-DIZAJN.md`:** új 10. szakasz az ikonról, a forrásokról és az újragenerálásról.
+
+### Bizonyíték (mért)
+
+```
+python3 scripts/make-icons.py → icons=ok
+  Linux PNG: 16, 24, 32, 48, 64, 128, 256, 512 (mind a méretének megfelelő)
+  ICO keretek: [16, 24, 32, 48, 64, 128, 256] (PNG-tömörített, 32 bit/px)
+  MSIX: Square150 150×150 · Square44 44×44 · StoreLogo 50×50 · Wide 310×150 · Splash 620×300
+  világos és sötét háttéren, 16–256 px-ig átnézve (a kártyaköteg és a fehér első kártya minden méretben olvasható)
+rpmbuild -bb (scripts/build-rpm.sh) → exit 0
+  antikolt-0.9.0-1.fc44.x86_64.rpm: 186 514 903 bájt, sha256 fbec243126a0bbf617b55c5b775d32cf2d93fcbe005f7143d02089e796e1ab27
+  rpm -K --nosignature → digests OK
+  rpm -qlp → /usr/share/icons/hicolor/{16x16,24x24,32x32,48x48,64x64,128x128,256x256,512x512}/apps/antikolt.png
+             + /usr/share/icons/hicolor/scalable/apps/antikolt.svg
+```
+
+### Ami továbbra is nyitott
+
+- Az új RPM **telepítése** a felhasználó jelszavával: a terminálpanel jelszókérése a 171. szelet végén
+  nyitva volt. A telepítés után az Antikolt újraindításával és a `--selftest` `icon=ok` ellenőrzésével zárható.
+- A telepített téma ikonjait a KDE/Wayland a következő indításnál (vagy ikon-cache frissítés után) veszi fel.
+
 ## 2026-12-15 (százhetvenedik szelet) — a telepített Linux-csomag kezdőlapja és magja (M8)
 
 A 169. szelet RPM-je a héjat, a motorházat és a CEF runtime-ot tette be, de a `home/` rácsot és a Rust
