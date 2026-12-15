@@ -18,16 +18,20 @@ telepíthető RPM-et adnak. A spec már a S167/168-as naplóban mint draft szere
 - **`apps/engine-host/CMakeLists.txt`:** az engine-host és a CEF-runtime együtt installálódik a
   `libexec/antikolt` alá (`INSTALL_RPATH "$ORIGIN"`, mert a `libcef.so`-nak a bináris mellett kell állnia).
 - **`apps/desktop-shell/src/main_window.cpp`:** a héj a `../libexec/antikolt/`-ot is keresi a motorhoz.
+- **`apps/desktop-shell/src/main.cpp`:** ha az `.ico` nem található (a csomagolt fából hiányzik),
+  a héj `QIcon::fromTheme("antikolt")`-tal a hicolor-PNG-kre esik vissza — az installált héj nem
+  ikon-telen.
 
 ### Bizonyíték (mért)
 
 ```
-rpmbuild -bb (--define cef_root=… --define _tmppath=…)   → exit 0
-  Wrote: antikolt-0.9.0-1.fc44.x86_64.rpm (~300 MB, a CEF 1,49 GB libcef.so-ja miatt)
+rpmbuild -bb (--define cef_root=… --define _tmppath=…)   → exit 0  (a live rendszeren is: Wrote: a 3 RPM, exit 0)
+  Wrote: antikolt-0.9.0-1.fc44.x86_64.rpm (283 MB, a CEF 1,49 GB libcef.so-ja miatt)
   Wrote: antikolt-debuginfo + antikolt-debugsource
-buildroot: /usr/bin/antikolt-shell · /usr/libexec/antikolt/{antikolt-engine-host, libcef.so, icudtl.dat,
-           resources.pak, locales/, …} — a teljes CEF-runtime a bináris mellett
-rpmlint packaging/linux/antikolt.spec → 0 hiba
+RPM digest                                                  → digests OK (a kész RPM-en)
+rpm -qlp                                                    → /usr/bin/antikolt-shell · /usr/libexec/antikolt/{engine-host, libcef.so, icudtl.dat, locales/, …}
+rpmlint packaging/linux/antikolt.spec                        → 0 hiba
+install-teszt (rpm2cpio + kicsomagolás)                     → antikolt-shell --selftest exit 0 (4 téma ok)
 ```
 
 ### Ami kiderült
@@ -44,8 +48,7 @@ rpmlint packaging/linux/antikolt.spec → 0 hiba
 
 ### Ami továbbra is nyitott
 
-- A **telepítés-teszt** (`dnf install` a kész RPM-ből + a `antikolt-shell --selftest` a telepített
-  fából) — a live rendszeren.
+- A **`dnf install`** a kész RPM-ből + a telepített fa `--selftest`-je — a live rendszeren.
 - A **GPG-aláírt repo-meta** (`createrepo_c` + a kiadói kulcs), a `docs/HU/14` §4 szerint.
 
 ## 2026-12-15 (százhatvannyolcadik szelet) — OSR paint → QImage + bemenet-továbbítás (M8)

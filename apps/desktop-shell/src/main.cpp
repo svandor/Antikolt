@@ -10882,6 +10882,14 @@ int main(int argc, char* argv[]) {
                 break;
             }
         }
+        // The RPM ships the hicolor PNGs instead of the portable .ico (S169): fall back to the icon
+        // theme so an installed shell is not icon-less.
+        if (QApplication::windowIcon().isNull()) {
+            const QIcon themed = QIcon::fromTheme(QStringLiteral("antikolt"));
+            if (!themed.isNull()) {
+                QApplication::setWindowIcon(themed);
+            }
+        }
     }
 
     QCommandLineParser parser;
