@@ -20,11 +20,25 @@ set(CEF_ROOT "${ANTIKOLT_CEF_ROOT}")
 list(APPEND CMAKE_MODULE_PATH "${CEF_ROOT}/cmake")
 find_package(CEF REQUIRED)
 
-set(CEF_RELEASE "${ANTIKOLT_CEF_ROOT}/Release")
+if(NOT WIN32)
+  # CEF's linker flags contain `-Wl,-rpath,.` (the CWD). That makes libcef.so resolve from wherever the
+  # process was started, and CEF then locates icudtl.dat (base::DIR_ASSETS) next to *that* libcef.so.
+  # The CEF Release/ directory has libcef.so but no icudtl.dat, so a host launched from another directory
+  # dies with "Invalid file descriptor to ICU data received". Drop the CWD entry; $ORIGIN is added below
+  # via BUILD_RPATH (CMake escapes it correctly through Ninja and the shell) (S167).
+  list(REMOVE_ITEM CEF_LINKER_FLAGS "-Wl,-rpath,.")
+endif()
+
+# CEF names its release library differently per platform (ADR: Linux branch, S167).
+if(WIN32)
+  set(CEF_RELEASE_LIB "${ANTIKOLT_CEF_ROOT}/Release/libcef.lib")
+else()
+  set(CEF_RELEASE_LIB "${ANTIKOLT_CEF_ROOT}/Release/libcef.so")
+endif()
 set(CEF_RESOURCES "${ANTIKOLT_CEF_ROOT}/Resources")
 
-if(NOT EXISTS "${CEF_RELEASE}/libcef.lib")
-  message(FATAL_ERROR "libcef.lib not found under ${CEF_RELEASE}")
+if(NOT EXISTS "${CEF_RELEASE_LIB}")
+  message(FATAL_ERROR "CEF library not found: ${CEF_RELEASE_LIB}")
 endif()
 
 # The C++ wrapper (CefClient, CefApp, CefRefPtr, ...) is built from the distribution's own sources.
@@ -44,20 +58,30 @@ target_include_directories(antikolt-engine-host PRIVATE "${CEF_ROOT}" src)
 
 target_compile_definitions(antikolt-engine-host PRIVATE
   ANTIKOLT_VERSION="${PROJECT_VERSION}"
-  WIN32_LEAN_AND_MEAN
-  NOMINMAX
-  UNICODE
-  _UNICODE
 )
+if(WIN32)
+  # Windows-only defines: keep the Win32 surface lean and the character set explicit. These mean
+  # nothing on Linux and were dropped from the shared set (S167).
+  target_compile_definitions(antikolt-engine-host PRIVATE
+    WIN32_LEAN_AND_MEAN
+    NOMINMAX
+    UNICODE
+    _UNICODE
+  )
+endif()
 
 target_link_libraries(antikolt-engine-host PRIVATE
   libcef_dll_wrapper
-  "${CEF_RELEASE}/libcef.lib"
+  "${CEF_RELEASE_LIB}"
   ${CEF_STANDARD_LIBS}
-  user32
-  gdi32
-  shell32
 )
+if(WIN32)
+  target_link_libraries(antikolt-engine-host PRIVATE
+    user32
+    gdi32
+    shell32
+  )
+endif()
 
 if(TARGET libcef_lib)
   target_link_libraries(antikolt-engine-host PRIVATE libcef_lib)
@@ -72,17 +96,35 @@ if(MSVC)
   # CEF's SET_EXECUTABLE_TARGET_PROPERTIES (above) already disables the CEF-header warnings it knows
   # about, so our own sources can be held to /W4 with warnings as errors.
   target_compile_options(antikolt-engine-host PRIVATE /W4 /WX /permissive- /utf-8 /Zc:__cplusplus)
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  # The GCC/Clang counterpart of /W4 /WX: our own sources are warnings-as-errors too. The CEF
+  # wrapper target keeps CEF's own flags, so this only raises the bar on our code (S167).
+  target_compile_options(antikolt-engine-host PRIVATE -Wall -Wextra -Werror)
+  # Anchor libcef.so to the executable's own directory ($ORIGIN), where POST_BUILD copies it together
+  # with icudtl.dat. CMake handles the $ escaping through Ninja and the shell (S167).
+  set_target_properties(antikolt-engine-host PROPERTIES BUILD_RPATH "$ORIGIN")
 endif()
 
 # Copy the CEF runtime next to the executable. CEF refuses to start without these files, and a
-# developer should not have to discover that from a blank window.
+# developer should not have to discover that from a blank window. The list differs per platform:
+# Windows carries chrome_elf.dll and the DirectX/SwiftShader DLL set; Linux carries the .so set and
+# the chrome-sandbox helper (S167).
 set(CEF_RUNTIME_FILES)
-foreach(file libcef.dll chrome_elf.dll d3dcompiler_47.dll dxcompiler.dll
-             v8_context_snapshot.bin vk_swiftshader.dll vk_swiftshader_icd.json vulkan-1.dll)
-  if(EXISTS "${CEF_RELEASE}/${file}")
-    list(APPEND CEF_RUNTIME_FILES "${CEF_RELEASE}/${file}")
-  endif()
-endforeach()
+if(WIN32)
+  foreach(file libcef.dll chrome_elf.dll d3dcompiler_47.dll dxcompiler.dll
+               v8_context_snapshot.bin vk_swiftshader.dll vk_swiftshader_icd.json vulkan-1.dll)
+    if(EXISTS "${ANTIKOLT_CEF_ROOT}/Release/${file}")
+      list(APPEND CEF_RUNTIME_FILES "${ANTIKOLT_CEF_ROOT}/Release/${file}")
+    endif()
+  endforeach()
+else()
+  foreach(file libcef.so chrome-sandbox libvk_swiftshader.so libvulkan.so.1
+               v8_context_snapshot.bin vk_swiftshader_icd.json)
+    if(EXISTS "${ANTIKOLT_CEF_ROOT}/Release/${file}")
+      list(APPEND CEF_RUNTIME_FILES "${ANTIKOLT_CEF_ROOT}/Release/${file}")
+    endif()
+  endforeach()
+endif()
 foreach(file icudtl.dat resources.pak chrome_100_percent.pak chrome_200_percent.pak)
   if(EXISTS "${CEF_RESOURCES}/${file}")
     list(APPEND CEF_RUNTIME_FILES "${CEF_RESOURCES}/${file}")

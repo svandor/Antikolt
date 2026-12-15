@@ -478,9 +478,14 @@ int runEmbedCheck(const QString& enginePath) {
         // window parked off-screen would look like success until somebody looked at the screen.
         // The origin is the card's client origin (0,0), which is what an embedded child should use;
         // the diagnostic prints the card's physical screen origin so the two can be compared.
+#ifdef _WIN32
         POINT card_origin = {0, 0};
         ClientToScreen(reinterpret_cast<HWND>(card->winId()), &card_origin);
         out << "card_screen_origin=" << card_origin.x << ',' << card_origin.y << '\n';
+#else
+        // No Win32 ClientToScreen on Linux (S167); the card origin is always (0,0) in its own widget.
+        out << "card_screen_origin=0,0\n";
+#endif
         client.setBounds(id, 0, 0, card->width(), card->height(),
                          [&](const QJsonObject& result, const QString& error) {
                              out << "set_bounds=" << (error.isEmpty() ? "ok" : "FAILED")

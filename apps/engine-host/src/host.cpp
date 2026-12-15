@@ -15,6 +15,8 @@
 
 #ifdef _WIN32
 #include <psapi.h>
+#else
+#include <unistd.h>
 #endif
 
 #include "include/cef_command_line.h"
@@ -67,7 +69,9 @@ int64_t SteadyNowMs() {
 ///
 /// Only the UI thread touches this. It exists because the window procedure receives a handle, not a
 /// pointer: with more than one surface per process, "which state does this WM_CLOSE belong to" has an
-/// answer, and closing the preview window must not shut the browser down.
+/// answer, and closing the preview window must not shut the browser down. Linux OSR has no native
+/// window, so the whole registry is Windows-only (S167).
+#ifdef _WIN32
 std::map<void*, HostState*>& WindowRegistry() {
     static std::map<void*, HostState*> registry;
     return registry;
@@ -89,6 +93,7 @@ HostState* StateForWindow(void* window) {
     const auto found = WindowRegistry().find(window);
     return found == WindowRegistry().end() ? nullptr : found->second;
 }
+#endif
 
 void Log(const char* format, ...) {
     // Diagnostics never go to stdout in server mode: stdout is the frame channel.
@@ -97,6 +102,27 @@ void Log(const char* format, ...) {
     std::vfprintf(stderr, format, args);
     va_end(args);
     std::fflush(stderr);
+}
+
+#ifdef _WIN32
+constexpr char kPathSep = '\\';
+#else
+constexpr char kPathSep = '/';
+#endif
+
+/// Join a directory and a file name with the platform separator (S167).
+///
+/// These joins used to be hardcoded backslashes, which only worked on Windows; a single helper keeps
+/// them correct on both platforms without scattering `#ifdef`s over every path expression.
+std::string JoinPath(const std::string& dir, const std::string& name) {
+    if (dir.empty()) {
+        return name;
+    }
+    const char last = dir.back();
+    if (last == '/' || last == '\\') {
+        return dir + name;
+    }
+    return dir + kPathSep + name;
 }
 
 #ifdef _WIN32
@@ -147,15 +173,17 @@ bool InitializeCef(const HostConfig& config, CefRefPtr<EngineApp> app) {
         config.exe_path.substr(0, config.exe_path.find_last_of("\\/") == std::string::npos
                                       ? 0
                                       : config.exe_path.find_last_of("\\/"));
-    if (std::ifstream(exe_dir + "\\icudtl.dat").good()) {
-        CefString(&settings.resources_dir_path).FromString(exe_dir);
-        CefString(&settings.locales_dir_path).FromString(exe_dir + "\\locales");
-    }
+    // The CEF runtime is copied next to the executable by POST_BUILD, so the resources and locales
+    // live in the executable's directory. Set them explicitly: CEF must find icudtl.dat regardless of
+    // the current working directory (S167 — the ICU load failed when the process was started from the
+    // repo root, whose CWD has no icudtl.dat).
+    CefString(&settings.resources_dir_path).FromString(exe_dir);
+    CefString(&settings.locales_dir_path).FromString(JoinPath(exe_dir, "locales"));
     // CEF 158 has no `user_data_path`: the per-profile cache directory is `cache_path`, and
     // `root_cache_path` is the fallback root for request contexts that do not set their own.
     CefString(&settings.cache_path).FromString(config.user_data_path);
     CefString(&settings.root_cache_path).FromString(config.user_data_path);
-    CefString(&settings.log_file).FromString(config.user_data_path + "\\cef.log");
+    CefString(&settings.log_file).FromString(JoinPath(config.user_data_path, "cef.log"));
     settings.log_severity = LOGSEVERITY_WARNING;
     // We drive CEF from our own pump instead of letting it own a blocking loop. This is the same
     // integration shape the Qt shell needs, and it avoids the lost-quit race that CefQuitMessageLoop
@@ -165,9 +193,14 @@ bool InitializeCef(const HostConfig& config, CefRefPtr<EngineApp> app) {
     // Windowless rendering is the escape hatch for a host that has no usable compositor (a broken GPU driver, a
     // locked-down session, CI). It is an environment switch, never the product's mode: the shipped browser embeds a
     // real window (`docs/HU/11-OSR.md` explains why both shapes exist).
+#ifdef _WIN32
     const char* windowless = std::getenv("ANTIKOLT_ENGINE_WINDOWLESS");
     const bool use_windowless = windowless != nullptr && *windowless != '\0' &&
                                 std::strcmp(windowless, "0") != 0;
+#else
+    // Linux is OSR (ADR-006 / docs/HU/11): windowless rendering is the product mode, not an escape hatch.
+    const bool use_windowless = true;
+#endif
     settings.windowless_rendering_enabled = use_windowless;
 
     const bool initialised = CefInitialize(main_args, settings, app.get(), nullptr);
@@ -184,13 +217,18 @@ bool InitializeCef(const HostConfig& config, CefRefPtr<EngineApp> app) {
     return initialised;
 }
 
-/// Create one native window with one browser surface. Returns false on failure.
+/// Create one browser surface. Returns false on failure.
 ///
-/// With `config.parent_window` set the surface is embedded into a window owned by another process
-/// (the shell) instead of getting a top-level window of its own: `SetAsChild` makes Chromium create
-/// its `Chrome_WidgetWin_0` as a child of that handle, in *that* process's window tree. Input and
-/// painting then flow through the OS, so pixels never cross our protocol.
+/// Windows: with `config.parent_window` set the surface is embedded into a window owned by another
+/// process (the shell) instead of getting a top-level window of its own: `SetAsChild` makes Chromium
+/// create its `Chrome_WidgetWin_0` as a child of that handle, in *that* process's window tree. Input
+/// and painting then flow through the OS, so pixels never cross our protocol.
+///
+/// Linux: the surface is **windowless** (`SetAsWindowless`, ADR-006 / docs/HU/11-OSR.md). Chromium
+/// renders into a buffer and the `EngineClient` (a `CefRenderHandler`) reports paints, which the shell
+/// composites into its own widget. There is no native child window to embed into.
 bool CreateSurface(const HostConfig& config, HostState* state, const std::string& url) {
+#ifdef _WIN32
     HWND window = nullptr;
     if (config.parent_window != nullptr) {
         window = static_cast<HWND>(config.parent_window);
@@ -231,7 +269,7 @@ bool CreateSurface(const HostConfig& config, HostState* state, const std::string
     CefRefPtr<EngineClient> client_handler(new EngineClient(
         state, config.quit_on_first_load, config.webauthn_test, config.isolated_world_test,
         config.autofill_test, config.passkey_flow_test, config.pip_test, config.pip_window_test,
-        config.permissions));
+        config.permissions, width, height));
     CefBrowserSettings browser_settings;
     // The surface's request context: its own storage (cookies, cache, localStorage) and its container's proxy. Passing
     // nullptr here was the old behaviour — every card shared one global cookie jar and the `partition` key was a
@@ -249,6 +287,29 @@ bool CreateSurface(const HostConfig& config, HostState* state, const std::string
         UpdateWindow(window);
     }
     return true;
+#else
+    // Linux OSR: no native window. The offscreen viewport is the size the caller asked for, in device
+    // independent pixels — the same unit the protocol carries.
+    (void)config.parent_window;
+    state->window = nullptr;
+    state->window_owned = false;
+
+    CefWindowInfo window_info;
+    window_info.SetAsWindowless(0);  // no parent/accelerated widget handle
+
+    CefRefPtr<EngineClient> client_handler(new EngineClient(
+        state, config.quit_on_first_load, config.webauthn_test, config.isolated_world_test,
+        config.autofill_test, config.passkey_flow_test, config.pip_test, config.pip_window_test,
+        config.permissions, config.width, config.height));
+    CefBrowserSettings browser_settings;
+    CefRefPtr<CefRequestContext> context = RequestContextForPartition(config, nullptr);
+    if (!CefBrowserHost::CreateBrowser(window_info, client_handler, url, browser_settings, nullptr,
+                                       context)) {
+        Log("[engine-host] CreateBrowser failed\n");
+        return false;
+    }
+    return true;
+#endif
 }
 
 #ifdef _WIN32
@@ -1247,6 +1308,18 @@ private:
                                     sizeof(counters))) {
             working_set = static_cast<int64_t>(counters.WorkingSetSize);
         }
+#else
+        // Linux: the resident set size is the second field of /proc/self/statm, in pages (S167).
+        std::ifstream statm("/proc/self/statm");
+        if (statm) {
+            long long total_pages = 0;
+            long long resident_pages = 0;
+            if (statm >> total_pages >> resident_pages) {
+                const long page_size = ::sysconf(_SC_PAGESIZE);
+                working_set = static_cast<int64_t>(resident_pages) *
+                              (page_size > 0 ? page_size : 4096);
+            }
+        }
 #endif
         CefRefPtr<CefDictionaryValue> result = CefDictionaryValue::Create();
         result->SetBool("ok", true);
@@ -1425,7 +1498,7 @@ constexpr const char* kPreviewHost = "blob";
 /// Make the preview directory exist. A missing one is not an error; an empty scheme answer would be.
 void PreparePreviewDirectory(const HostConfig& config) {
     g_previews_path = config.previews_path.empty()
-                          ? config.user_data_path + "\\previews"
+                          ? JoinPath(config.user_data_path, "previews")
                           : config.previews_path;
     std::error_code error;
     std::filesystem::create_directories(g_previews_path, error);
@@ -1484,7 +1557,7 @@ public:
             return nullptr;
         }
         CefRefPtr<CefStreamReader> stream =
-            CefStreamReader::CreateForFile(g_previews_path + "\\" + name);
+            CefStreamReader::CreateForFile(JoinPath(g_previews_path, name));
         if (!stream) {
             Log("[engine-host] preview not found: %s\n", name.c_str());
             return nullptr;
@@ -1619,7 +1692,8 @@ bool EngineApp::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
 EngineClient::EngineClient(HostState* state, bool quit_on_first_load, bool webauthn_test,
                            bool isolated_world_test, bool autofill_test, bool passkey_flow_test,
                            bool pip_test, bool pip_window_test,
-                           std::map<std::string, std::string> permissions)
+                           std::map<std::string, std::string> permissions, int view_width,
+                           int view_height)
     : state_(state),
       quit_on_first_load_(quit_on_first_load),
       webauthn_test_(webauthn_test),
@@ -1628,10 +1702,66 @@ EngineClient::EngineClient(HostState* state, bool quit_on_first_load, bool webau
       passkey_flow_test_(passkey_flow_test),
       pip_test_(pip_test),
       pip_window_test_(pip_window_test),
-      permission_(new PermissionPolicy(std::move(permissions))) {
+      permission_(new PermissionPolicy(std::move(permissions))),
+      view_width_(view_width),
+      view_height_(view_height) {
     router_ = CefMessageRouterBrowserSide::Create(MessageRouterConfig());
     router_->AddHandler(this, /*first=*/false);
 }
+
+// ---- OSR (offscreen rendering, ADR-006 / docs/HU/11) --------------------------------------
+
+void EngineClient::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) {
+    (void)browser;
+    // Chromium needs a non-empty viewport before it will paint at all; the shell supplies the real
+    // size through `set_bounds`, and the constructor carries the initial one for the one-shot path.
+    const int width = view_width_ > 0 ? view_width_ : 1280;
+    const int height = view_height_ > 0 ? view_height_ : 800;
+    rect.Set(0, 0, width, height);
+}
+
+void EngineClient::OnPaint(CefRefPtr<CefBrowser> browser, PaintElementType type,
+                           const RectList& dirtyRects, const void* buffer, int width, int height) {
+    (void)browser;
+    (void)type;
+    (void)dirtyRects;
+    (void)buffer;
+    (void)width;
+    (void)height;
+    // S167: the paint buffer is counted but not yet forwarded. S168 wires this to the shell's QImage
+    // composite. The count is what `--osrtest` asserts: a non-zero value proves Chromium rendered
+    // offscreen without a native window.
+    paint_count_.fetch_add(1, std::memory_order_relaxed);
+    if (paint_count_.load(std::memory_order_relaxed) == 1) {
+        Log("[engine-host] osr first paint %dx%d\n", width, height);
+    }
+}
+
+bool EngineClient::GetScreenInfo(CefRefPtr<CefBrowser> browser, CefScreenInfo& screen_info) {
+    (void)browser;
+    // S167: scale 1.0, no rotation. The shell's real devicePixelRatio arrives with set_bounds (S168),
+    // which then calls NotifyScreenInfoChanged + WasResized.
+    screen_info.device_scale_factor = 1.0f;
+    screen_info.depth = 32;
+    screen_info.depth_per_component = 8;
+    screen_info.is_monochrome = 0;
+    screen_info.rect.x = 0;
+    screen_info.rect.y = 0;
+    screen_info.rect.width = view_width_ > 0 ? view_width_ : 1280;
+    screen_info.rect.height = view_height_ > 0 ? view_height_ : 800;
+    screen_info.available_rect = screen_info.rect;
+    return true;
+}
+
+bool EngineClient::OnCursorChange(CefRefPtr<CefBrowser> browser, CefCursorHandle cursor,
+                                  cef_cursor_type_t type, const CefCursorInfo& custom_cursor_info) {
+    (void)browser;
+    (void)cursor;
+    (void)custom_cursor_info;
+    cursor_type_ = type;
+    return true;
+}
+
 
 // ---- the per-container policy (ADR-071) --------------------------------------------------
 
@@ -3105,7 +3235,7 @@ int RunViewsTest(const HostConfig& config) {
     // (ADR-009/071): one request context — and so one storage directory — per container. Measured: it
     // does NOT (CreateBrowserView returns null for a secondary-profile context, ADR-097).
     CefRequestContextSettings cache_settings;
-    CefString(&cache_settings.cache_path).FromString(config.user_data_path + "\\partitionprobe");
+    CefString(&cache_settings.cache_path).FromString(JoinPath(config.user_data_path, "partitionprobe"));
     CefRefPtr<CefRequestContext> cache_context = CefRequestContext::CreateContext(cache_settings, nullptr);
     CefRefPtr<CefBrowserView> cache_view = CefBrowserView::CreateBrowserView(
         client_handler, config.start_url, browser_settings, nullptr, cache_context, delegate);
@@ -3277,10 +3407,11 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
         // `<user_data>/snapshots/surface-N-M.mhtml`: a real file the shell can verify, and later move
         // into the content-addressed blob store.
         std::error_code dir_error;
-        std::filesystem::create_directories(config.user_data_path + "\\snapshots", dir_error);
-        const std::string base = config.user_data_path + "\\snapshots\\surface-" +
+        const std::string snapshots_dir = JoinPath(config.user_data_path, "snapshots");
+        std::filesystem::create_directories(snapshots_dir, dir_error);
+        const std::string base = JoinPath(snapshots_dir, "surface-" +
                                  std::to_string(state.surface_id) + "-" +
-                                 std::to_string(s_snapshot_counter++);
+                                 std::to_string(s_snapshot_counter++));
         // Preferred: full MHTML plus the runtime state, through the DevTools protocol.
         CefRefPtr<MhtmlCapture> capture(
             new MhtmlCapture(command.id, base, state.surface_id, state.final_url, state.title));
@@ -3456,10 +3587,11 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
             return;
         }
         std::error_code dir_error;
-        std::filesystem::create_directories(config.user_data_path + "\\screenshots", dir_error);
-        const std::string base = config.user_data_path + "\\screenshots\\shot-" +
+        const std::string screenshots_dir = JoinPath(config.user_data_path, "screenshots");
+        std::filesystem::create_directories(screenshots_dir, dir_error);
+        const std::string base = JoinPath(screenshots_dir, "shot-" +
                                  std::to_string(state.surface_id) + "-" +
-                                 std::to_string(s_screenshot_counter++);
+                                 std::to_string(s_screenshot_counter++));
         CefRefPtr<ScreenshotCapture> shot(new ScreenshotCapture(
             command.id, base, state.surface_id, command.format, command.quality));
         if (!shot->Start(state.browser)) {

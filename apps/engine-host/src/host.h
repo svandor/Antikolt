@@ -22,6 +22,7 @@
 #include "include/cef_browser.h"
 #include "include/cef_client.h"
 #include "include/cef_permission_handler.h"
+#include "include/cef_render_handler.h"
 #include "include/cef_request_context.h"
 #include "include/cef_request_context_handler.h"
 #include "include/cef_request_handler.h"
@@ -288,18 +289,21 @@ class EngineClient : public CefClient,
                      public CefLoadHandler,
                      public CefDisplayHandler,
                      public CefRequestHandler,
+                     public CefRenderHandler,
                      public CefFindHandler,
                      public CefDownloadHandler,
                      public CefMessageRouterBrowserSide::Handler {
 public:
     EngineClient(HostState* state, bool quit_on_first_load, bool webauthn_test,
                  bool isolated_world_test, bool autofill_test, bool passkey_flow_test, bool pip_test,
-                 bool pip_window_test, std::map<std::string, std::string> permissions = {});
+                 bool pip_window_test, std::map<std::string, std::string> permissions = {},
+                 int view_width = 0, int view_height = 0);
 
     CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
     CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
     CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
     CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
+    CefRefPtr<CefRenderHandler> GetRenderHandler() override { return this; }
     CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return permission_; }
     CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }
     CefRefPtr<CefDownloadHandler> GetDownloadHandler() override { return this; }
@@ -359,6 +363,23 @@ public:
                            CefRefPtr<CefDownloadItem> download_item,
                            CefRefPtr<CefDownloadItemCallback> callback) override;
 
+    // ---- OSR (offscreen rendering, ADR-006 / docs/HU/11) ------------------------------------
+    // On Linux the engine renders into a memory buffer and reports paints back to the shell instead
+    // of embedding a native window. `GetViewRect` tells Chromium the viewport, `OnPaint` hands us the
+    // BGRA pixels, `GetScreenInfo` the scale, `OnCursorChange` the cursor the page asked for.
+    void GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) override;
+    void OnPaint(CefRefPtr<CefBrowser> browser,
+                 PaintElementType type,
+                 const RectList& dirtyRects,
+                 const void* buffer,
+                 int width,
+                 int height) override;
+    bool GetScreenInfo(CefRefPtr<CefBrowser> browser, CefScreenInfo& screen_info) override;
+    bool OnCursorChange(CefRefPtr<CefBrowser> browser,
+                        CefCursorHandle cursor,
+                        cef_cursor_type_t type,
+                        const CefCursorInfo& custom_cursor_info) override;
+
     bool OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
                                   CefRefPtr<CefFrame> frame,
                                   CefProcessId source_process,
@@ -391,6 +412,15 @@ private:
     std::string passkey_authenticator_;
     CefRefPtr<CefMessageRouterBrowserSide> router_;
     CefRefPtr<PermissionPolicy> permission_;
+    /// The offscreen viewport, in device independent pixels (the unit the protocol carries, ADR-006).
+    /// `GetViewRect` reports it; the shell updates it through `set_bounds`/`WasResized` (S168).
+    int view_width_ = 0;
+    int view_height_ = 0;
+    /// How many paints the windowless surface produced — the smoke signal that OSR actually renders
+    /// (S168's `--osrtest` asserts it is non-zero).
+    std::atomic<int> paint_count_{0};
+    /// The cursor type the page last asked for, forwarded to the shell's `paint`/`cursor` event (S168).
+    cef_cursor_type_t cursor_type_ = CT_POINTER;
 
     /// Submit the WebAuthn spike's `WebAuthn.addVirtualAuthenticator` call (F0, ADR-027/023). The
     /// handler reports `webauthn_authenticator=ok|unsupported` on stdout and flips `webauthn_done`.

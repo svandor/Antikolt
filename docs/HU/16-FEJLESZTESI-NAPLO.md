@@ -3,6 +3,60 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhatvanhetedik szelet) — a CMake Linux-ág + az első Linux-build (M8)
+
+A Linux-csomag (M8) első kódszelete: a motorház és a héj **Linuxon is fordul**. A döntések
+(2026-12-15): **rendszer-Qt (dnf)**, **CEF 158.0.3 linux64**, **OSR** (`docs/HU/11`). Ez a szelet a
+build-ágat nyitja meg; az OSR kompozitálás (S168) és az RPM (S169) a következő.
+
+### Mi változott
+
+- **`apps/engine-host/CMakeLists.txt`:** Linux-ág — `libcef.so` a `libcef.lib` helyett; a 13 Windows-DLL
+  lista → Linux-runtime (`libcef.so`, `chrome-sandbox`, `libvk_swiftshader.so`, `libvulkan.so.1`,
+  `v8_context_snapshot.bin`, `vk_swiftshader_icd.json`); `user32/gdi32/shell32` és a
+  `WIN32_LEAN_AND_MEAN/NOMINMAX/UNICODE/_UNICODE` kidobva; `/W4 /WX` → `-Wall -Wextra -Werror`.
+- **`CMakeLists.txt`:** `LANGUAGES C CXX` (a CEF `CHECK_C_COMPILER_FLAG`-je miatt).
+- **`apps/engine-host/src/host.cpp` + `main.cpp` + `host.h`:** a Windows-specifikus részek `#ifdef _WIN32`
+  alá; `JoinPath` minden backslash-útvonal kiváltására; `/proc/self/statm` memória-mérés; `CreateSurface`
+  Linux-ág (`SetAsWindowless`); az `EngineClient` most `CefRenderHandler` (`GetViewRect`/`OnPaint`/
+  `GetScreenInfo`/`OnCursorChange`); `windowless_rendering_enabled` Linuxon mindig igaz.
+- **`apps/desktop-shell/src/*`:** `.exe`-útvonalak platform-függetlenné; `windows.h` és `ClientToScreen`
+  `#ifdef _WIN32`; `onAcPower()` Linux-ág (`/sys/class/power_supply`).
+- **`crates/antikolt-core-service/src/credentials.rs`:** a `dpapi` import `#[cfg(windows)]` alá — Linuxon
+  a vault már lefordul (a `#[cfg(not(windows))]` „refuses honestly" ág volt meg).
+- **`.gitignore`:** `.cargo/`, `.rustup/` (a Rust a munkaterületen belül él).
+
+### Bizonyíték (mért)
+
+```
+cmake 4.3.0 · ninja 1.13.2 · g++ 16.2.1 · Qt 6.11.2 (rendszer, dnf) · CEF 158.0.3+g8c29be2 (Chromium 158.0.8127.18)
+cargo test --all          → 188 zöld: 91 + 69 + 12 + 1 + 15   (a 2 DPAPI-teszt #[cfg(windows)], ezért 93→91)
+cmake -S . -B build && cmake --build build   → antikolt-shell 25 274 232 B · antikolt-engine-host 31 562 288 B
+QT_QPA_PLATFORM=offscreen build/apps/desktop-shell/antikolt-shell --selftest
+                          → platform=offscreen icon=ok quick=1 os=Nobara screens=1 dpr=1; 4 téma ok; exit 0
+```
+
+### Ami kiderült (a CEF Linux csapdái — drágán, ne fuss újra bele)
+
+1. **`-Wl,-rpath,.` (a CEF saját linker-flagje) a CWD-re mutat**, nem az exe mappájára. A motorház így a
+   `cef/…/Release/libcef.so`-t töltötte, és a CEF az **icudtl.dat-ot a libcef.so mellé** (DIR_ASSETS) keresi —
+   ott nincs → `Invalid file descriptor to ICU data received`. Javítás: `$ORIGIN` (a POST_BUILD a runtime-ot
+   az exe mellé másolja).
+2. **A CEF a `CHECK_C_COMPILER_FLAG`-hez C nyelvet követel** — `LANGUAGES CXX` mellett a configure elhasal.
+3. **Xvfb az NVIDIA EGL-stackkel összeomlik** (`double free` a libdrm-ben); `LIBGL_ALWAYS_SOFTWARE=1` +
+   Mesa EGL-vendor kell hozzá.
+4. **A Chromium gyermekfolyamatai (renderer/GPU/network) ebben a harnessben nem indulnak**: a DSH
+   `bash`/`terminal` toolja `bwrap` + Landlock alatt fut, ami a Chromium mojo platform-csatornáját és a
+   crashpad csövét blokkolja — a gyermekfolyamatok `exit 0xFF00`-zal (65280) halnak el, akár `sudo` alatt is.
+   A motorház **főfolyamata** rendben indul (ICU, OSR-böngésző, partíció), csak a segédfolyamatok nem.
+
+### Ami továbbra is nyitott
+
+- **Az engine `--selftest` teljes zöldje a harnessben nem mérhető** (a fenti 4. pont) — a bootstrap is a
+  **live KDE/Wayland sessiont** jelöli végső próbaként; a GPU-utat (a Windows 0x80000003 párja) külön,
+  nem-blokkolóan kell mérni.
+- S168 (OSR paint → QImage + bemenet-továbbítás) és S169 (RPM spec + desktop + ikon + GPG repo-meta).
+
 ## 2026-11-24 (százhatvanhatodik szelet) — a teljes HU→EN dokumentáció-fordítás (M8)
 
 A `docs/HU/00`–`21` mind a 22 dokumentuma lefordítva angolra a `docs/EN/` alá — a felület (164. szelet)

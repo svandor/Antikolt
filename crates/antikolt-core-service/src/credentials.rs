@@ -10,7 +10,9 @@
 
 use std::path::Path;
 
-use antikolt_core::secrets::{dpapi, generate_salt, random_dek, AesGcmSecrets};
+use antikolt_core::secrets::{generate_salt, random_dek, AesGcmSecrets};
+#[cfg(windows)]
+use antikolt_core::secrets::dpapi;
 use antikolt_core::vault::{SecretBox, SecretKind, Vault, VaultStatus};
 use serde::{Deserialize, Serialize};
 

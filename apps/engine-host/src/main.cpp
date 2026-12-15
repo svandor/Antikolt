@@ -26,6 +26,24 @@
 
 namespace {
 
+#ifdef _WIN32
+constexpr char kPathSep = '\\';
+#else
+constexpr char kPathSep = '/';
+#endif
+
+/// Join a directory and a file name with the platform separator (S167: Linux branch).
+std::string JoinPath(const std::string& dir, const std::string& name) {
+    if (dir.empty()) {
+        return name;
+    }
+    const char last = dir.back();
+    if (last == '/' || last == '\\') {
+        return dir + name;
+    }
+    return dir + kPathSep + name;
+}
+
 constexpr const char* kSelftestUrl =
     "data:text/html,%3Ctitle%3EAntikolt%20selftest%3C/title%3E%3Ch1%3Eok%3C/h1%3E";
 
@@ -46,7 +64,7 @@ void WritePasskeyTestPage(const std::string& previews_dir) {
     if (error) {
         return;
     }
-    std::ofstream stream(previews_dir + "\\" + kPasskeyTestName, std::ios::binary);
+    std::ofstream stream(JoinPath(previews_dir, kPasskeyTestName), std::ios::binary);
     stream << "<!doctype html><title>passkey</title><h1>passkey</h1>";
 }
 
@@ -61,12 +79,12 @@ void WritePipTestPage(const std::string& previews_dir) {
     if (error) {
         return;
     }
-    std::ofstream stream(previews_dir + "\\" + kPipTestName, std::ios::binary);
+    std::ofstream stream(JoinPath(previews_dir, kPipTestName), std::ios::binary);
     stream << "<!doctype html><title>pip</title><h1>pip</h1>";
 }
 
-std::string Utf8FromWide(const std::wstring& wide) {
 #ifdef _WIN32
+std::string Utf8FromWide(const std::wstring& wide) {
     if (wide.empty()) {
         return {};
     }
@@ -79,10 +97,8 @@ std::string Utf8FromWide(const std::wstring& wide) {
     WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), static_cast<int>(wide.size()), out.data(), size,
                         nullptr, nullptr);
     return out;
-#else
-    return std::string(wide.begin(), wide.end());
-#endif
 }
+#endif
 
 #ifdef _WIN32
 /// Declare this process per-monitor DPI aware, before any window exists.
@@ -125,7 +141,11 @@ std::string ExecutablePath() {
     const DWORD length = GetModuleFileNameW(nullptr, buffer, static_cast<DWORD>(std::size(buffer)));
     return Utf8FromWide(std::wstring(buffer, length));
 #else
-    return {};
+    // Linux: the canonical path of the running executable, so CEF can relaunch it for its helper
+    // processes (`--type=renderer` etc.). /proc/self/exe is the kernel's own answer (S167).
+    std::error_code error;
+    const std::string resolved = std::filesystem::canonical("/proc/self/exe", error);
+    return error ? std::string() : resolved;
 #endif
 }
 
@@ -324,10 +344,10 @@ int main(int argc, char* argv[]) {
 
     // The passkey and PiP pages live in the preview directory, served over the (secure) `antikolt://` scheme.
     if (passkey_flow_test) {
-        WritePasskeyTestPage(config.user_data_path + "\\previews");
+        WritePasskeyTestPage(JoinPath(config.user_data_path, "previews"));
     }
     if (pip_test || pip_window_test) {
-        WritePipTestPage(config.user_data_path + "\\previews");
+        WritePipTestPage(JoinPath(config.user_data_path, "previews"));
     }
 
     std::error_code error;

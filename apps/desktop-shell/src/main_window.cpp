@@ -46,7 +46,9 @@
 #include <QUrl>
 #include <QVBoxLayout>
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include "core_client.h"
 #include "bookmarks.h"
@@ -869,11 +871,20 @@ QString MainWindow::engineExecutable() {
     }
 
     const QString appDir = QCoreApplication::applicationDirPath();
+#ifdef _WIN32
     const QStringList candidates = {
         appDir + QStringLiteral("/antikolt-engine-host.exe"),
         appDir + QStringLiteral("/../engine-host/antikolt-engine-host.exe"),
         appDir + QStringLiteral("/apps/engine-host/antikolt-engine-host.exe"),
     };
+#else
+    // No ".exe" suffix off Windows (S167: Linux branch).
+    const QStringList candidates = {
+        appDir + QStringLiteral("/antikolt-engine-host"),
+        appDir + QStringLiteral("/../engine-host/antikolt-engine-host"),
+        appDir + QStringLiteral("/apps/engine-host/antikolt-engine-host"),
+    };
+#endif
     for (const QString& candidate : candidates) {
         if (QFileInfo::exists(candidate)) {
             return QDir::cleanPath(candidate);
@@ -922,11 +933,20 @@ QString MainWindow::coreExecutable() {
         return fromEnvironment;
     }
     const QString appDir = QCoreApplication::applicationDirPath();
+#ifdef _WIN32
     const QStringList candidates = {
         appDir + QStringLiteral("/antikolt-core-service.exe"),
         appDir + QStringLiteral("/../../../target/debug/antikolt-core-service.exe"),
         appDir + QStringLiteral("/../../../target/release/antikolt-core-service.exe"),
     };
+#else
+    // No ".exe" suffix off Windows (S167: Linux branch).
+    const QStringList candidates = {
+        appDir + QStringLiteral("/antikolt-core-service"),
+        appDir + QStringLiteral("/../../../target/debug/antikolt-core-service"),
+        appDir + QStringLiteral("/../../../target/release/antikolt-core-service"),
+    };
+#endif
     for (const QString& candidate : candidates) {
         if (QFileInfo::exists(candidate)) {
             return QDir::cleanPath(candidate);
@@ -2908,11 +2928,36 @@ bool onAcPower() {
     if (override == "0") {
         return false;
     }
+#ifdef _WIN32
     SYSTEM_POWER_STATUS status;
     if (GetSystemPowerStatus(&status)) {
         return status.ACLineStatus == 1;
     }
     return true;
+#else
+    // Linux: the "Mains" power supply (AC adapter) reports `online` under /sys/class/power_supply. A
+    // machine that exposes no Mains entry (a desktop) is treated as mains — the permissive default
+    // keeps the desktop usable when the kernel cannot tell (S167).
+    const QDir supplies(QStringLiteral("/sys/class/power_supply"));
+    const QStringList entries =
+        supplies.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QString& entry : entries) {
+        QFile type_file(supplies.filePath(entry) + QStringLiteral("/type"));
+        if (!type_file.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        const QByteArray type = type_file.readAll().trimmed();
+        type_file.close();
+        if (type != "Mains") {
+            continue;
+        }
+        QFile online_file(supplies.filePath(entry) + QStringLiteral("/online"));
+        if (online_file.open(QIODevice::ReadOnly)) {
+            return online_file.readAll().trimmed() == "1";
+        }
+    }
+    return true;
+#endif
 }
 
 QString memoryPressureName(qint64 used_bytes, qint64 warn_bytes, qint64 hard_bytes) {

@@ -16,7 +16,7 @@ project(
   Antikolt
   VERSION 0.9.0
   DESCRIPTION "Low-memory, card-based browser"
-  LANGUAGES CXX
+  LANGUAGES C CXX
 )
 
 set(CMAKE_CXX_STANDARD 20)
