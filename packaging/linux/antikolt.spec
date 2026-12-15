@@ -17,6 +17,12 @@
 # -flto=auto leaves every CEF symbol undefined. Build this package without LTO (S169).
 %global _lto_cflags %{nil}
 
+# The package is dominated by CEF's 1.49 GB unstripped libcef.so. Level-19 zstd (Fedora's default) and
+# the debuginfo pass make the build crawl for no user-visible gain here, so use a fast zstd level and
+# skip the debug sub-packages (re-enable for a release build).
+%global _binary_payload w3.zstdio
+%global debug_package %{nil}
+
 Name:           antikolt
 Version:        0.9.0
 Release:        1%{?dist}
