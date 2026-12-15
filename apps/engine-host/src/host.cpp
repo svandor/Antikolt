@@ -3607,11 +3607,11 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
         }
         // The reply is sent by the capture object when the pixels arrive.
     } else if (command.op == "set_bounds") {
+#ifdef _WIN32
         if (!state.browser) {
             link.ReplyError(command.id, "surface_not_found", "no live surface");
             return;
         }
-#ifdef _WIN32
         if (state.window_owned) {
             link.ReplyError(command.id, "not_supported",
                             "this surface is not embedded in a parent window");
@@ -3629,11 +3629,14 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
         link.Reply(command.id, placed);
 #else
         // Linux OSR (S168): the shell tells us the card's new size; Chromium re-renders into a buffer
-        // of that size. GetViewRect reads the same values, so the two never drift.
+        // of that size. Store it even before the browser exists — GetViewRect reads the same values, so
+        // the first paint is already the right size, and a resize that races the browser is not lost.
         state.bounds_width = command.bounds_width;
         state.bounds_height = command.bounds_height;
-        state.browser->GetHost()->WasResized();
-        state.browser->GetHost()->NotifyScreenInfoChanged();
+        if (state.browser) {
+            state.browser->GetHost()->WasResized();
+            state.browser->GetHost()->NotifyScreenInfoChanged();
+        }
         CefRefPtr<CefDictionaryValue> placed = CefDictionaryValue::Create();
         placed->SetBool("applied", true);
         link.Reply(command.id, placed);

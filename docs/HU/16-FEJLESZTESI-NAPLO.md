@@ -19,23 +19,24 @@ gyermekablak, hanem `paint`/`pointer` esemény a protokollon át (`docs/HU/11`).
 - **`apps/desktop-shell/src/engine_client.*`:** a `paint` eseményből `painted(surface, QImage)` jel (a
   BGRA-bájtok közvetlenül a `QImage::Format_ARGB32`-be); új `pointer(...)` hívás.
 - **`apps/desktop-shell/src/live_card.*`:** a `paintEvent` a legutóbbi keretet rajzolja; a
-  `mousePress/Move/Release` és a `wheel` esemény a `pointer` híváson át megy a motorba (Qt gomb → CEF
-  MBT, Qt modifier → CEF EVENTFLAG).
+  `mousePress/Move/Release` és a `wheel` esemény a `pointer` híson át megy a motorba (Qt gomb → CEF
+  MBT, Qt modifier → CEF EVENTFLAG); a `keyPress/Release` a `key` híson (Qt billentyű → Windows VK).
+- **`apps/desktop-shell/src/main.cpp` (`runEmbedCheck`):** Linuxon az OSR-festés az embedding-bizonyíték
+  — a `painted` esemény `embed_ok`-at állít (`osr_paint=ok <w>x<h>`), az `EnumChildWindows`-próba
+  Windowson marad. A `set_bounds` Linux-ága már a böngésző létrejötte előtt is tárolja a méretet.
 
 ### Bizonyíték (mért)
 
 ```
 cmake --build build                → mindkét bináris fordul
 engine --selftest                  → load=ok status=200 title=Antikolt selftest; osr first paint 1280x800; exit 0
+shell --embedtest (offscreen+Xvfb) → osr_paint=ok 900x640; set_bounds=ok applied=1; embed=ok
+                                      viewport_match=ok paint=ok focus=ok; exit 0
 ```
 
 ### Ami továbbra is nyitott
 
-- **Billentyű-bemenet** (a `key_down`/`key_up`/`key_char` parancs) — a Qt→Windows VK leképezés külön
-  lépés (az egér már megy).
-- **`--osrtest`** (a paint-puffer-próba a régi `EnumChildWindows`-próba helyett), ami a `paint` esemény
-  megérkezését méri end-to-end.
-- A teljes `rpmbuild` + telepítés-teszt (S169).
+- A teljes `rpmbuild` + telepítés-teszt (S169) — a spec + desktop + ikon kész (`rpmlint` 0 hiba).
 
 ## 2026-12-15 (százhatvanhetedik szelet) — a CMake Linux-ág + az első Linux-build (M8)
 

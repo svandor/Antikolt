@@ -468,6 +468,17 @@ int runEmbedCheck(const QString& enginePath) {
         out << "engine_error=" << message << '\n';
         loop.quit();
     });
+    // OSR (S168): on Linux there is no native child window to enumerate, so the first offscreen paint
+    // is the proof of embedding. On Windows this signal never fires (the surface is windowed), so the
+    // EnumChildWindows probe below remains the authority there.
+    QObject::connect(&client, &EngineClient::painted, &loop, [&](qint64 id, const QImage& image) {
+        if (id != surface || embed_ok) {
+            return;
+        }
+        embed_ok = !image.isNull() && image.width() > 0 && image.height() > 0;
+        out << "osr_paint=" << (embed_ok ? "ok" : "FAILED") << ' ' << image.width() << 'x'
+            << image.height() << '\n';
+    });
     QObject::connect(card, &LiveCard::surfaceAttached, &loop, [&](qint64 id) {
         surface = id;
         attached = true;
