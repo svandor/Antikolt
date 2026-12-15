@@ -107,6 +107,7 @@ install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD
 %{_libexecdir}/antikolt/chrome_100_percent.pak
 %{_libexecdir}/antikolt/chrome_200_percent.pak
 %{_libexecdir}/antikolt/locales/
+%{_datadir}/antikolt/home/
 %{_datadir}/applications/antikolt.desktop
 %{_datadir}/icons/hicolor/*/apps/antikolt.png
 
