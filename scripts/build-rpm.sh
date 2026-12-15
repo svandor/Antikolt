@@ -17,6 +17,9 @@ if [[ -z "${CEF_ROOT}" ]]; then
   echo "error: no CEF linux64 distribution under cef/ — download and extract it first" >&2
   exit 2
 fi
+# rpmbuild changes into the unpacked source tree, so a relative CEF path (the default pick from cef/)
+# would make the configure step find no CEF and silently build a shell-only package (S170).
+CEF_ROOT="$(cd "$(dirname "${CEF_ROOT}")" && pwd)/$(basename "${CEF_ROOT}")"
 
 # Rust lives in the workspace on this machine; pass that cargo to rpmbuild when no system cargo is used.
 if [[ -d ".cargo/bin" ]]; then
