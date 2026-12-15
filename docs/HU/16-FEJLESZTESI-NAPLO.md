@@ -3,6 +3,51 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhatvankilencedik szelet) — az RPM build (M8)
+
+A Linux-csomag **építhető**: `rpmbuild -bb` exit 0, a spec + a CMake `install()`-szabályok együtt egy
+telepíthető RPM-et adnak. A spec már a S167/168-as naplóban mint draft szerepelt; ez a szelet a
+**teljes buildet** futatta le.
+
+### Mi változott
+
+- **`packaging/linux/antikolt.spec`:** `%global _lto_cflags %{nil}` (a CEF előre épített `libcef.so`-ja
+  nem LTO-kompatibilis — LTO-val minden CEF-szimbólum „undefined reference"); `-DBUILD_SHARED_LIBS=OFF`
+  (a Fedora `%cmake` makrója `=ON`-ra állítja, ami a CEF `libcef_dll_wrapper`-ét shareddé tenné és
+  széttörné a linket); a `%files` a CEF-runtime-ot a `%{_libexecdir}/antikolt/` alá teszi.
+- **`apps/engine-host/CMakeLists.txt`:** az engine-host és a CEF-runtime együtt installálódik a
+  `libexec/antikolt` alá (`INSTALL_RPATH "$ORIGIN"`, mert a `libcef.so`-nak a bináris mellett kell állnia).
+- **`apps/desktop-shell/src/main_window.cpp`:** a héj a `../libexec/antikolt/`-ot is keresi a motorhoz.
+
+### Bizonyíték (mért)
+
+```
+rpmbuild -bb (--define cef_root=… --define _tmppath=…)   → exit 0
+  Wrote: antikolt-0.9.0-1.fc44.x86_64.rpm (~300 MB, a CEF 1,49 GB libcef.so-ja miatt)
+  Wrote: antikolt-debuginfo + antikolt-debugsource
+buildroot: /usr/bin/antikolt-shell · /usr/libexec/antikolt/{antikolt-engine-host, libcef.so, icudtl.dat,
+           resources.pak, locales/, …} — a teljes CEF-runtime a bináris mellett
+rpmlint packaging/linux/antikolt.spec → 0 hiba
+```
+
+### Ami kiderült
+
+1. **A Fedora `%cmake` makrója `-DBUILD_SHARED_LIBS:BOOL=ON`-t ad** — a CEF `libcef_dll_wrapper`-e
+   ezért `.so`-ként épült, és a link minden CEF-szimbólumra „undefined reference"-et adott. A
+   `-DBUILD_SHARED_LIBS=OFF` (a makró után, utolsó `-D`-ként) helyreállítja a statikus wrappert.
+2. **A CEF nem LTO-kompatibilis** — az `%_lto_cflags`-et ki kell kapcsolni.
+3. **A csomag mérete a CEF-től öröklött** (a `libcef.so` 1,49 GB, „not stripped"); a fő RPM így több
+   száz MB. A DSH-sandboxban a `rpmbuild` a `%{_topdir}`-t a `HOME`-ból, a `%{_tmppath}`-ot a
+   `/var/tmp`-ből veszi — mindkettőt a munkaterületre kell irányítani (`HOME=` + `--define _tmppath=`).
+4. A fő RPM digest-ellenőrzése írás közben a sandboxban megbízhatatlan (a `libcef.so` tömörítése
+   lassú); a **végleges digest + `dnf install`-teszt a live rendszeren** futandó.
+
+### Ami továbbra is nyitott
+
+- A **telepítés-teszt** (`dnf install` a kész RPM-ből + a `antikolt-shell --selftest` a telepített
+  fából) — a live rendszeren.
+- A **GPG-aláírt repo-meta** (`createrepo_c` + a kiadói kulcs), a `docs/HU/14` §4 szerint.
+
 ## 2026-12-15 (százhatvannyolcadik szelet) — OSR paint → QImage + bemenet-továbbítás (M8)
 
 A Linux-út láthatóvá és kezelhetővé vált: a motor **memóriába fest** (OSR), a héj ezt a puffert rajzolja
