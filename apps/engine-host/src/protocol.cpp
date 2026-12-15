@@ -253,6 +253,13 @@ bool ParseCommand(const std::string& payload, Command* out) {
             out->focused = focused->GetBool();
         }
     }
+    out->pointer_kind = GetString(message, "kind");
+    out->pointer_x = static_cast<int>(GetNumber(message, "x"));
+    out->pointer_y = static_cast<int>(GetNumber(message, "y"));
+    out->pointer_button = static_cast<int>(GetNumber(message, "button"));
+    out->pointer_modifiers = static_cast<int>(GetNumber(message, "modifiers"));
+    out->pointer_delta_x = static_cast<int>(GetNumber(message, "delta_x"));
+    out->pointer_delta_y = static_cast<int>(GetNumber(message, "delta_y"));
     return true;
 }
 

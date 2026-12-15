@@ -3645,6 +3645,33 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
         }
         state.browser->GetHost()->SetFocus(command.focused);
         link.Reply(command.id);
+    } else if (command.op == "pointer") {
+        // S168: forward the user's mouse to the windowless surface. On Windows the native child window
+        // received these from the OS; offscreen they travel back through the protocol instead.
+        if (!state.browser || !state.browser->GetHost()) {
+            link.ReplyError(command.id, "surface_not_found", "no live surface");
+            return;
+        }
+        CefRefPtr<CefBrowserHost> host = state.browser->GetHost();
+        CefMouseEvent mouse;
+        mouse.x = command.pointer_x;
+        mouse.y = command.pointer_y;
+        mouse.modifiers = static_cast<uint32_t>(command.pointer_modifiers);
+        if (command.pointer_kind == "move") {
+            host->SendMouseMoveEvent(mouse, /*mouseLeave=*/false);
+        } else if (command.pointer_kind == "down" || command.pointer_kind == "up") {
+            const cef_mouse_button_type_t button =
+                command.pointer_button == 1   ? MBT_RIGHT
+                : command.pointer_button == 2 ? MBT_MIDDLE
+                                              : MBT_LEFT;
+            host->SendMouseClickEvent(mouse, button, command.pointer_kind == "up", /*clickCount=*/1);
+        } else if (command.pointer_kind == "wheel") {
+            host->SendMouseWheelEvent(mouse, command.pointer_delta_x, command.pointer_delta_y);
+        } else {
+            link.ReplyError(command.id, "invalid_argument", "unknown pointer kind");
+            return;
+        }
+        link.Reply(command.id);
     } else if (command.op == "install_bridge") {
         // Same race as `navigate`: the shell sends `install_bridge` right after `create_surface`, while the
         // browser is still being created. The flag alone is enough when there is no browser yet — `OnLoadEnd`

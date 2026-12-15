@@ -3,33 +3,36 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
-## 2026-12-15 (százhatvannyolcadik szelet, első fele) — OSR paint → QImage (M8)
+## 2026-12-15 (százhatvannyolcadik szelet) — OSR paint → QImage + bemenet-továbbítás (M8)
 
-A Linux-út láthatóvá vált: a motor már **memóriába fest** (OSR), és a héj ezt a puffert rajzolja ki a
-kártya widgetjébe — nem natív gyermekablak, hanem `paint` esemény a protokollon át (`docs/HU/11`).
+A Linux-út láthatóvá és kezelhetővé vált: a motor **memóriába fest** (OSR), a héj ezt a puffert rajzolja
+ki a kártya widgetjébe, és a felhasználó egerét visszafelé továbbítja a motornak — nem natív
+gyermekablak, hanem `paint`/`pointer` esemény a protokollon át (`docs/HU/11`).
 
 ### Mi változott
 
-- **`apps/engine-host/src/host.cpp`:** az `OnPaint` (a `CefRenderHandler`) server módban `paint` eseményt
-  küld — `{surface, width, height, bgra(base64)}`. Egy-utas módban (`--selftest`) csak számol, nem ír a
-  stdoutra. A `set_bounds` Linux-ága most `WasResized()` + `NotifyScreenInfoChanged()`-et hív, és a
-  `GetViewRect` ugyanazt a méretet adja vissza.
-- **`apps/desktop-shell/src/engine_client.*`:** a `paint` eseményből `painted(surface, QImage)` jel — a
-  BGRA-bájtok közvetlenül a `QImage::Format_ARGB32`-be másolva (little-endian BGRA).
-- **`apps/desktop-shell/src/live_card.*`:** a `paintEvent` a legutóbbi keretet rajzolja (`frame_`), a
-  `detach` törli; a régi „a motor gyermekablaka fedi" feltételezés kikerült.
+- **`apps/engine-host/src/host.cpp`:** az `OnPaint` server módban `paint` eseményt küld —
+  `{surface, width, height, bgra(base64)}`. A `set_bounds` Linux-ága `WasResized()` +
+  `NotifyScreenInfoChanged()`-et hív, a `GetViewRect` ugyanazt a méretet adja. Új `pointer` parancs:
+  `move`/`down`/`up`/`wheel` → `SendMouseMoveEvent`/`SendMouseClickEvent`/`SendMouseWheelEvent`.
+- **`apps/engine-host/src/protocol.*`:** a `Command` `pointer_*` mezői (kind/x/y/button/modifiers/delta).
+- **`apps/desktop-shell/src/engine_client.*`:** a `paint` eseményből `painted(surface, QImage)` jel (a
+  BGRA-bájtok közvetlenül a `QImage::Format_ARGB32`-be); új `pointer(...)` hívás.
+- **`apps/desktop-shell/src/live_card.*`:** a `paintEvent` a legutóbbi keretet rajzolja; a
+  `mousePress/Move/Release` és a `wheel` esemény a `pointer` híváson át megy a motorba (Qt gomb → CEF
+  MBT, Qt modifier → CEF EVENTFLAG).
 
 ### Bizonyíték (mért)
 
 ```
-cmake --build build                → mindkét bináris fordul (a CefMainArgs-javítás után)
+cmake --build build                → mindkét bináris fordul
 engine --selftest                  → load=ok status=200 title=Antikolt selftest; osr first paint 1280x800; exit 0
 ```
 
 ### Ami továbbra is nyitott
 
-- **Bemenet-továbbítás** (egér/billentyű/görgetés a héjból a motorba `SendMouse*`/`SendKeyEvent`-tel) —
-  a paint-kompozitálás után a következő lépés.
+- **Billentyű-bemenet** (a `key_down`/`key_up`/`key_char` parancs) — a Qt→Windows VK leképezés külön
+  lépés (az egér már megy).
 - **`--osrtest`** (a paint-puffer-próba a régi `EnumChildWindows`-próba helyett), ami a `paint` esemény
   megérkezését méri end-to-end.
 - A teljes `rpmbuild` + telepítés-teszt (S169).

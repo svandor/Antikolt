@@ -336,6 +336,20 @@ void EngineClient::scroll(qint64 surface, int x, int y, bool animate, ReplyHandl
     send(QStringLiteral("scroll"), fields, std::move(handler));
 }
 
+void EngineClient::pointer(qint64 surface, const QString& kind, int x, int y, int button,
+                           int modifiers, int deltaX, int deltaY, ReplyHandler handler) {
+    QJsonObject fields;
+    fields.insert(QStringLiteral("surface"), static_cast<double>(surface));
+    fields.insert(QStringLiteral("kind"), kind);
+    fields.insert(QStringLiteral("x"), x);
+    fields.insert(QStringLiteral("y"), y);
+    fields.insert(QStringLiteral("button"), button);
+    fields.insert(QStringLiteral("modifiers"), modifiers);
+    fields.insert(QStringLiteral("delta_x"), deltaX);
+    fields.insert(QStringLiteral("delta_y"), deltaY);
+    send(QStringLiteral("pointer"), fields, std::move(handler));
+}
+
 void EngineClient::setZoom(qint64 surface, int factorPercent, ReplyHandler handler) {
     QJsonObject fields;
     fields.insert(QStringLiteral("surface"), static_cast<double>(surface));

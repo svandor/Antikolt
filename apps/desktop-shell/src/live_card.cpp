@@ -8,8 +8,43 @@
 #include <QPainter>
 #include <QResizeEvent>
 #include <QShowEvent>
+#include <QWheelEvent>
 
 #include "engine_client.h"
+
+namespace {
+
+/// Qt keyboard modifiers → the CEF EVENTFLAG_* mask the pointer command carries.
+int cefModifiers(Qt::KeyboardModifiers modifiers) {
+    int flags = 0;
+    if (modifiers & Qt::ControlModifier) {
+        flags |= 32;   // EVENTFLAG_CONTROL_DOWN
+    }
+    if (modifiers & Qt::ShiftModifier) {
+        flags |= 64;   // EVENTFLAG_SHIFT_DOWN
+    }
+    if (modifiers & Qt::AltModifier) {
+        flags |= 128;  // EVENTFLAG_ALT_DOWN
+    }
+    if (modifiers & Qt::MetaModifier) {
+        flags |= 4;    // EVENTFLAG_COMMAND_DOWN
+    }
+    return flags;
+}
+
+/// Qt mouse button → the CEF MBT_* button id (0=left, 1=right, 2=middle).
+int cefButton(Qt::MouseButton button) {
+    switch (button) {
+        case Qt::RightButton:
+            return 1;
+        case Qt::MiddleButton:
+            return 2;
+        default:
+            return 0;  // LeftButton
+    }
+}
+
+}  // namespace
 
 LiveCard::LiveCard(QWidget* parent) : QWidget(parent) {
     // A native window is the whole point: without it there is no handle to hand to the engine.
@@ -131,10 +166,39 @@ void LiveCard::focusOutEvent(QFocusEvent* event) {
 }
 
 void LiveCard::mousePressEvent(QMouseEvent* event) {
-    // A click on the page area normally goes straight to Chromium's child window; this only fires on
-    // the margins. Grabbing focus keeps the keyboard working after a toolbar click.
+    // Grabbing focus keeps the keyboard working after a click on the page (S168: the click itself is
+    // forwarded to the windowless surface below, since there is no native child window on Linux).
     setFocus(Qt::MouseFocusReason);
     QWidget::mousePressEvent(event);
+    if (engine_ != nullptr && surface_ > 0) {
+        engine_->pointer(surface_, QStringLiteral("down"), event->pos().x(), event->pos().y(),
+                         cefButton(event->button()), cefModifiers(event->modifiers()), 0, 0);
+    }
+}
+
+void LiveCard::mouseMoveEvent(QMouseEvent* event) {
+    QWidget::mouseMoveEvent(event);
+    if (engine_ != nullptr && surface_ > 0) {
+        engine_->pointer(surface_, QStringLiteral("move"), event->pos().x(), event->pos().y(), 0,
+                         cefModifiers(event->modifiers()), 0, 0);
+    }
+}
+
+void LiveCard::mouseReleaseEvent(QMouseEvent* event) {
+    QWidget::mouseReleaseEvent(event);
+    if (engine_ != nullptr && surface_ > 0) {
+        engine_->pointer(surface_, QStringLiteral("up"), event->pos().x(), event->pos().y(),
+                         cefButton(event->button()), cefModifiers(event->modifiers()), 0, 0);
+    }
+}
+
+void LiveCard::wheelEvent(QWheelEvent* event) {
+    QWidget::wheelEvent(event);
+    if (engine_ != nullptr && surface_ > 0) {
+        engine_->pointer(surface_, QStringLiteral("wheel"), event->position().x(),
+                         event->position().y(), 0, cefModifiers(event->modifiers()),
+                         event->angleDelta().x(), event->angleDelta().y());
+    }
 }
 
 void LiveCard::paintEvent(QPaintEvent* event) {

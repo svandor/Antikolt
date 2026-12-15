@@ -121,6 +121,10 @@ public:
                          ReplyHandler handler);
     /// Scroll the live page by CSS pixels (`scroll`), optionally animated.
     void scroll(qint64 surface, int x, int y, bool animate, ReplyHandler handler = {});
+    /// Forward a pointer event to the windowless surface (`pointer`, S168): `kind` is `move`, `down`,
+    /// `up` or `wheel`; `button` is 0=left, 1=right, 2=middle; the delta is the wheel tick in pixels.
+    void pointer(qint64 surface, const QString& kind, int x, int y, int button, int modifiers,
+                 int deltaX, int deltaY, ReplyHandler handler = {});
     /// Set the page zoom (`set_zoom`), 100 is the default; the viewport reflows (ADR-038).
     void setZoom(qint64 surface, int factorPercent, ReplyHandler handler = {});
     /// Emulate the page's `prefers-color-scheme` (`auto` clears it): `dark` or `light` (ADR-037).

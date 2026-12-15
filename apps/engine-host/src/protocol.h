@@ -115,6 +115,16 @@ struct Command {
     std::string find_text;
     bool find_next = false;
     bool find_forward = true;
+    /// Pointer input (`pointer`, S168): the shell forwards the user's mouse to the windowless surface.
+    /// `pointer_kind` is `move`, `down`, `up` or `wheel`; `pointer_button` is 0=left, 1=right, 2=middle
+    /// (CEF's MBT_*); `pointer_modifiers` is a CEF EVENTFLAG_* mask; the delta is the wheel tick.
+    std::string pointer_kind;
+    int pointer_x = 0;
+    int pointer_y = 0;
+    int pointer_button = 0;
+    int pointer_modifiers = 0;
+    int pointer_delta_x = 0;
+    int pointer_delta_y = 0;
 };
 
 /// Upper bound for one frame. Mirrors antikolt_ipc::MAX_FRAME_BYTES.
