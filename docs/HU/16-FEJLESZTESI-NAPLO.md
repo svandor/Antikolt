@@ -3,6 +3,79 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhetvenedik szelet) — a telepített Linux-csomag kezdőlapja és magja (M8)
+
+A 169. szelet RPM-je a héjat, a motorházat és a CEF runtime-ot tette be, de a `home/` rácsot és a Rust
+magot nem. A telepített héj ezért `about:blank`-re esett (üres, fekete/szürke kártyaterület, cím nélkül,
+böngészésre képtelen), és minta-hídon futott; a kártya fölötti súgó Linuxon natív gyermekablakot állított,
+pedig itt OSR (S168) van. A javítás a csomagot teljessé teszi, és a Linux-kapu a telepített elrendezést is
+méri.
+
+### Mi változott
+
+- **`apps/desktop-shell/src/main_window.cpp`:** a beépített rács helyét egy `builtinHomeDirectory()` keresi
+  (forrásfa, hordozható `home/`, Linuxon `share/antikolt/home`, a CMAKE install-prefixje, és fejlesztői
+  CMake-fa csak `CMakeCache.txt` jelenléte esetén — így a telepített `/usr/bin` nem téveszti össze a
+  `/home/index.html`-t a termék rácsával). A `homePageUrl()` és a `homeDirectory()` ugyanazt használja. A
+  Linux `coreExecutable()` megkeresi a `../libexec/antikolt/antikolt-core-service`-t is. Ha a kezdőlap mégis
+  `about:blank` lenne, a státusz kimondja, hogy a csomag hiányos. A kártya alatti súgó Linuxon az OSR-t
+  mondja ki (Windowson marad a natív ablakos szöveg), és `t()`-n keresztül fordul.
+- **`apps/desktop-shell/CMakeLists.txt`:** `home/` telepítése `share/antikolt/home` alá, a
+  `ANTIKOLT_INSTALL_HOME_DIR` compile-definition, és UNIX-on a Rust mag telepítése `libexec/antikolt` alá, ha
+  a `cmake --install` idején `target/release/antikolt-core-service` (vagy debug) létezik.
+- **`packaging/linux/antikolt.spec`:** a magot `cargo build --release --locked -p antikolt-core-service`
+  építi (a helyi/build-rpm-es cargo-val, különben `BuildRequires: cargo/rust`), a `%files` listázza a
+  core-service-t és a `%{_datadir}/antikolt/home/`-ot.
+- **`scripts/build-rpm.sh`:** a CEF_ROOT-ot abszolúttá teszi (az rpmbuild a BUILD alá lép, a relatív `cef/…`
+  miatt korábban CEF nélkül, csak héjjal épült a csomag), és a workspace cargo-ját adja át.
+- **`scripts/verify-linux.sh`:** a release mag buildje és egy szakaszos `cmake --install` + telepített-szerű
+  selftest/csomagfájl-ellenőrzés (installed_layout) került a kapuba.
+- **`apps/desktop-shell/src/main.cpp`:** a `--selftest` kiírja a feloldott `home=` és `core=` utat; a hiányzó
+  home hiba (a core hiánya még nem az: a Windows build sorrendje miatt előfordulhat, hogy a mag később épül).
+- **`apps/desktop-shell/src/i18n.h`:** a hiányzó-kezdőlap státusz és mindkét súgószöveg angol fordítása.
+- **`crates/antikolt-core-service/src/credentials.rs`:** `cargo fmt` a cfg-gated `dpapi` importon (előző
+  szeleti formázási elcsúszás, a `check-repo` szerint).
+
+### Bizonyíték (mért)
+
+```
+./scripts/verify-linux.sh (DISPLAY=:99, LIBGL_ALWAYS_SOFTWARE=1) → ALL CHECKS PASSED
+  cargo test: 188 zöld (91+69+12+1+15)
+  shell --selftest: home=ok url=file:///…/home/index.html · core=ok path=…/target/debug/antikolt-core-service
+  engine --selftest: load=ok status=200 title=Antikolt selftest · osr first paint 1280x800
+  installed_layout=ok: stage-elt cmake --install → home=ok a stage-beli share/antikolt/home-ból,
+                      core=ok a stage-beli libexec/antikolt-ból
+rpmbuild -bb (scripts/build-rpm.sh) → exit 0
+  antikolt-0.9.0-1.fc44.x86_64.rpm: 186 398 748 bájt, sha256 d32683f1a1ed1194b6274785fb920b16396474fd703cc531144e880a6d44bf8d
+  rpm -K --nosignature → digests OK
+  rpm -qlp → /usr/share/antikolt/home/{index.html,app.js,app.css,antikolt-card.js,README.md,user-home.example.html}
+             + /usr/libexec/antikolt/antikolt-core-service
+rpm2cpio + kibontás → a kibontott /usr/bin/antikolt-shell --selftest (idegen cwd, izolált HOME):
+  home=ok url=file:///…/usr/share/antikolt/home/index.html · core=ok path=…/usr/libexec/antikolt/antikolt-core-service
+  a kibontott példány Xvfb-n: a rács 3 kártyával, a státuszban „motor: CEF (beágyazott kártya)”
+  (a korábbi minta-híd helyett), a súgó az OSR-t mondja; függőleges átméretezés után is a rács rajzol
+```
+
+### Ami kiderült
+
+1. **Az RPM-fájllista és a relatív CEF_ROOT két külön csapda.** Az első újraépítés a `%files` hiányzó
+   `home/`-ja miatt bukott (`Installed (but unpackaged) file(s)`), a következő pedig azért épített CEF nélkül,
+   mert a relatív `cef/…` utat az rpmbuild már a BUILD alól kereste; az `engine host: OFF` a naplóban
+   egyértelmű. Mindkettő javítva, a script most abszolút CEF_ROOT-ot ad.
+2. **A telepített elrendezés külön mérés.** A forrásfából futtatott teszt zöld volt, miközben a telepített
+   példány `about:blank`-re esett: a fejlesztői `../../../home` és a `cwd/home` a telepített `bin/` alól nem
+   talál semmit. Ezért került a kapuba a stage-elt `cmake --install` és a `home=`/`core=` kiíratás.
+3. **A `sudo dnf reinstall` a munkamenetben nem futott le:** a `/` a DSH-sandboxból csak olvasható, a
+   terminálpanel jelszókérése nem érkezett meg. A csomag a `rpmbuild/RPMS/x86_64/` alatt kész, a
+   kibontott példányon minden fenti mérés lefutott; a telepítés a felhasználó jelszavával egy sor.
+
+### Ami továbbra is nyitott
+
+- A javított RPM **telepítése a valódi rendszerre** (`sudo dnf reinstall rpmbuild/RPMS/x86_64/antikolt-0.9.0-1.fc44.x86_64.rpm`)
+  — a sandboxból nem írható a `/`, a terminálpanel jelszókérése nyitva maradt.
+- A `home/`-ot a `dist/linux` hordozható fa is tartalmazza (a `dist/` gitignore-olt), így jelszó nélkül is
+  kipróbálható.
+
 ## 2026-12-15 (százhatvankilencedik szelet) — az RPM build (M8)
 
 A Linux-csomag **építhető**: `rpmbuild -bb` exit 0, a spec + a CMake `install()`-szabályok együtt egy
