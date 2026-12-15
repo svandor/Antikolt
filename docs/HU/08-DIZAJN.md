@@ -125,3 +125,19 @@ négy fokozat van:
 A motor egy **nevesített** stíluselemet szúr a lapba, a módváltás lecseréli, a kikapcsolás eltávolítja —
 újratöltés nélkül. Nem keverendő az „Oldal-téma: auto/dark/light" gombbal, ami csak *megmondja* a lapnak, mit
 szeretne a rendszer.
+
+## 10. Az alkalmazás ikonja
+
+Az ikon a termék alapegységét mutatja: **kártyák legyezőjét**. A hátsó kártya sötétkék, a középső világoskék,
+az első fehér — felül gradiens előnézettel (a kártya saját képe) és címsorokkal; a jobb felső világoskék
+csillag akcentus. A sötét, lekerekített tábla világos és sötét panelen is olvasható, és **nincs benne
+betűjel vagy aláhúzás**.
+
+- vektoros forrás: `assets/antikolt.svg` (32 px és felette), `assets/antikolt-small.svg` (16/24 px: kevesebb
+  vonal, nagyobb első kártya, hogy a kártyaköteg a panelen és a címsorban is felismerhető maradjon);
+- generált készletek: `assets/antikolt.ico` (16/24/32/48/64/128/256, PNG-tömörített keretek),
+  `packaging/linux/icons/antikolt-{16,24,32,48,64,128,256,512}.png`, a Store-csempék és a SplashScreen a
+  `packaging/msix/assets/` alatt; a Linux-csomag a `hicolor/scalable/apps/antikolt.svg`-t is telepíti;
+- újragenerálás: `python3 scripts/make-icons.py` (ellenőrzés: `--check`); a script `cairosvg` + Pillow
+  csomagot kér, csak fejlesztésidőben;
+- a `--selftest` továbbra is `icon=ok`-ot ír; a telepített Linux-héj a hicolor készletből tölti a témajelvényt.
