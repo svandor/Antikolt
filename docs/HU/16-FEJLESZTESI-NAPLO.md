@@ -3,6 +3,72 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhetvenkettedik szelet) — antik réz márka: medál-logó, hét téma
+
+A projektgazda a három réz irány közül az A-t (Régi réz) kedvelte legjobban, de mindhármat meg akarja tartani,
+és adott egy antik asztrolábium-medál alapképet logóhoz/ikonhoz. Ez a szelet a kártyás ikont a medálra
+cseréli, a négy alaptéma accentjét rézre váltja, és három új, teljes antik réz témát ad hozzá.
+
+### Mi változott
+
+- **`assets/source/antikolt-medallion-base.jpg`** (2048×2048, a felhasználó által adott alap) és a belőle
+  származtatott **`assets/antikolt-emblem.png`** (körkivágás, 1024×1024), **`assets/antikolt-logo.png`**
+  (vízszintes lockup: embléma + `ANTIKOLT BÖNGÉSZŐ` szóvédjegy, 1600×560, átlátszó). A 16/24 px-es méretek
+  **`assets/antikolt-emblem-small.svg`**-je kézzel egyszerűsített medál (nagyobb iránytű, kevesebb vonal).
+  A régi kártyás `assets/antikolt.svg` / `antikolt-small.svg` törölve.
+- **`scripts/make-icons.py`:** újraírva a medálra: kivágja az emblémát és a szóvédjegyet (luminancia-alapú
+  alpha), legyártja az embémát és a lockupot, majd az ICO-t, a Linux hicolor PNG-ket (16–512) és a MSIX
+  csempéket/SplashScreen-t. A `--check` az új forrásokat és a méreteket is ellenőrzi.
+- **`apps/desktop-shell/src/main_window.cpp`:** a négy alaptéma accentje a Régi réz (A) paletta; új témák:
+  `copper` (Régi réz), `bronze` (Patinás bronz), `rose` (Vörösréz). Hét témagomb, a témaválasztás a
+  `ui/theme` beállításban marad meg (csak a két felhasználói kattintás-út írja; a self test `applyTheme()`
+  hívása nem), és a programozott váltás is szinkronizálja a gombok pipáját.
+- **`home/app.css`, `home/app.js`, `home/index.html`:** a négy alaptéma accentje réz; három új téma blokk
+  (`data-theme="copper|bronze|rose"`), három új gomb, a whitelist és a HU/EN címkék.
+- **`apps/desktop-shell/src/i18n.h`:** a három új téma nevének angol fordítása.
+- **`scripts/verify-linux.sh`:** a `--themetest` bekerült a kapuba, izolált HOME-mal és 300 s-os timeouttal
+  (a valódi profil nem szennyeződik, és nem ütközik egy futó példány adataival).
+- **`packaging/linux/antikolt.spec`:** a scalable SVG kikerült (a részletes embléma raszteres); a 16–512
+  px-es hicolor PNG-k maradnak.
+- **`docs/HU/08-DIZAJN.md`:** hét téma a token-táblában (a három réz felülettel), új 10. szakasz a
+  medál-ikonról és a lockupról. **`docs/HU/05-DONTESEK.md`:** ADR-098 a döntésről. **`README.md`:** hét téma.
+
+### Bizonyíték (mért)
+
+```
+python3 scripts/make-icons.py --check → icons=ok
+  antikolt-emblem.png 1024x1024 · antikolt-logo.png 1600x560
+  ICO keretek [16, 24, 32, 48, 64, 128, 256] · Linux PNG 16,24,32,48,64,128,256,512
+  MSIX: Square44 44×44 · StoreLogo 50×50 · Square150 150×150 · Wide 310×150 · Splash 620×300
+./scripts/verify-linux.sh (DISPLAY=:99, LIBGL_ALWAYS_SOFTWARE=1) → ALL CHECKS PASSED
+  cargo test 188 zöld (91+69+12+1+15)
+  theme_check=ok · theme_wcag_aa=ok · theme_icons=ok (7 különböző generált ikon)
+  grid_surface=1 · grid_theme=ok · installed_layout=ok
+  theme_chrome luma: light 243 · grey 59 · dark 41 · amoled 14 · copper 34 · bronze 39 · rose 34
+rpmbuild -bb (scripts/build-rpm.sh) → exit 0
+  antikolt-0.9.0-1.fc44.x86_64.rpm: 186 996 305 bájt
+  sha256 42d4cb8b9da22ae38323f338ae2ba7f730e7f99c9f752a6a0e0ae4e55d460bf3
+  rpm -K --nosignature → digests OK
+  rpm -qlp → 8 hicolor PNG (16x16 … 512x512); scalable SVG nincs
+  a fejlesztői build Xvfb-n, `ui/theme=copper` beállítással: réz chrome, a rács hét témagombja;
+  a rács saját „Patinás bronz” gombja kattintásra átvált (bronze háttér)
+```
+
+### Ami kiderült
+
+1. **A `--themetest` a témalista utolsó elemére támaszkodott** (`attribute == "amoled"`); az új témákkal ez
+   hamisan bukott, pedig a rács követte a toolbar utolsó választását (`grid_theme_attr=rose`). A teszt most
+   `MainWindow::themeNames().last()`-ot vár, és a hét témával zöld.
+2. **A valódi HOME-mal futtatott theme test elakadt** (a karanténban futó self test 10+ percig nem adott
+   verdiktet); izolált HOME-mal 16 s alatt lefut. Ezért a Linux-kapu izolált HOME-ot és timeoutot használ.
+3. **A self testek nem írhatják felül a felhasználó témáját:** a `ui/theme` mentése csak a toolbar gombjának
+   és a hozzá tartozó actionnek a kattintásakor történik.
+
+### Ami továbbra is nyitott
+
+- A 172. szelet RPM-jének **telepítése a valódi rendszerre** (a terminálpanel jelszókérése a szelet végén
+  nyitva volt); utána a telepített `--selftest` / `--themetest` és a hicolor ikonok ellenőrzése.
+
 ## 2026-12-15 (százhetvenegyedik szelet) — új alkalmazásikon
 
 A régi jelvény egy aláhúzott nagy „A” volt; a kártya-alapú termékhez nem illett, és a felhasználó jelezte,
