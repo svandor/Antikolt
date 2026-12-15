@@ -147,17 +147,21 @@ szeretne a rendszer.
 Az ikon a márka jele: **antik réz asztrolábium-embléma**. A kör alakú medál a felhasználó által adott alapból
 készül: a kompozíció felső része a réz/bronz szegmensekből álló korong, közepén iránytűvel, alatta a
 `ANTIKOLT BÖNGÉSZŐ` szóvédjegy. Az **alkalmazás-ikon** a körkivágott embléma (a sarkai átlátszók, így világos
-és sötét panelen is medálként olvasható). A 16/24 px-es méretekhez a rajz egyszerűsített vektorváltozata
-készül (vékonyabb részletek nélkül, nagyobb iránytűvel); a **logó** a vízszintes lockup (embléma + szóvédjegy),
-a Store csempék és a SplashScreen ehhez használják.
+és sötét panelen is medálként olvasható). A **16 px-es** mérethez a rajz egyszerűsített vektorváltozata
+készül (vékonyabb részletek nélkül, nagyobb iránytűvel); **22 px-től a valódi medál** szerepel, a 22–48 px-es
+kicsinyítés enyhe élesítést kap, hogy az iránytű a kicsinyítés után is olvasható maradjon. A **logó** a
+vízszintes lockup (embléma + szóvédjegy), a Store csempék és a SplashScreen ehhez használják.
 
 - alapkép: `assets/source/antikolt-medallion-base.jpg` (2048×2048; a szóvédjegy és az embléma forrása);
 - származtatott források: `assets/antikolt-emblem.png` (körkivágás, 1024×1024), `assets/antikolt-logo.png`
-  (vízszintes lockup, 1600×560, átlátszó háttérrel), `assets/antikolt-emblem-small.svg` (16/24 px);
-- generált készletek: `assets/antikolt.ico` (16/24/32/48/64/128/256, PNG-tömörített keretek),
-  `packaging/linux/icons/antikolt-{16,24,32,48,64,128,256,512}.png`, a Store-csempék és a SplashScreen a
-  `packaging/msix/assets/` alatt; a Linux-csomag a 16–512 px-es PNG-ket telepíti (a részletes embléma
-  raszteres, ezért nincs scalable SVG);
+  (vízszintes lockup, 1600×560, átlátszó háttérrel), `assets/antikolt-emblem-small.svg` (16 px);
+- generált készletek: `assets/antikolt.ico` (16/20/24/32/40/48/64/128/256, PNG-tömörített keretek),
+  `packaging/linux/icons/antikolt-*.png` (16, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96, 128, 192, 256,
+  512), a Store-csempék és a SplashScreen a `packaging/msix/assets/` alatt; a Linux-csomag mindegyik
+  hicolor PNG-t telepíti (a részletes embléma raszteres, ezért nincs scalable SVG). A natív 22/36/40/56/72/96
+  méretek azért kellenek, mert a panel, a tálca és a címsáv ezeken a fizikai méreteken kéri az ikont;
+- a **felületi ikonok** (tálca, rendszertálca, címsáv) 22 px-től a részletes medált kapják, nem a 16 px-es
+  egyszerűsített vektort: ez utóbbi a 24 px-es cím-/tálcaikonon gyengébb, „másik jelnek” tűnt (S173);
 - újragenerálás: `python3 scripts/make-icons.py` (ellenőrzés: `--check`); a script `cairosvg` + Pillow
   csomagot kér, csak fejlesztésidőben;
 - a `--selftest` továbbra is `icon=ok`-ot ír; a telepített Linux-héj a hicolor készletből tölti a témajelvényt.

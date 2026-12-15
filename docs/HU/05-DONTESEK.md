@@ -16,13 +16,17 @@ asztrolábium-medált adott (a medál és az `ANTIKOLT BÖNGÉSZŐ` szóvédjegy
    paletta (a kék elavult). A zöld/piros állapotszínek maradnak.
 2. A három irányból **három teljes felületi téma** lesz: `copper` (Régi réz), `bronze` (Patinás bronz),
    `rose` (Vörösréz). A téma a `ui/theme` beállításban marad meg, a témaváltó hét ikont mutat.
-3. Az **alkalmazás-ikon** a körkivágott asztrolábium-medál (`assets/antikolt-emblem.png`); a 16/24 px méretek
-   egyszerűsített vektora (`assets/antikolt-emblem-small.svg`). A **logó** a vízszintes lockup
+3. Az **alkalmazás-ikon** a körkivágott asztrolábium-medál (`assets/antikolt-emblem.png`); a 16 px méret
+   egyszerűsített vektora (`assets/antikolt-emblem-small.svg`), 22 px-től a részletes medál. A **logó** a vízszintes lockup
    (`assets/antikolt-logo.png`); a Store/Wide/Splash a lockupot, a Square/Store ikonok a medált használják.
    A forrás az `assets/source/antikolt-medallion-base.jpg`, a rasztereket a `scripts/make-icons.py` generálja.
    A részletes embléma raszteres, ezért a Linux-csomag 512 px-es PNG-t ad (scalable SVG nincs).
 4. A témaválasztás csak felhasználói kattintáskor íródik a beállításba; a self testek `applyTheme()` hívása
    nem szennyezi a felhasználó beállítását.
+
+**Pontosítás (S173):** a hicolor készlet natív méretekkel bővült (22, 28, 36, 40, 56, 72, 96, 192), az ICO
+20 és 40 kerettel. A 22–48 px-es kicsinyítés enyhe élesítést kap. A 24 px-es egyszerűsített változat a
+tálcán/címben gyengébbnek tűnt, ezért 22 px-től a valódi medál az ikon.
 
 **Következmény:** (+) a termék egységes antik réz arculatot kap; (+) a három irány választható; (+) az ikon a
 saját márkajelre vált; (−) a hét témagomb több helyet kér a vezérlősávon és a rács tetején; (−) a raszteres

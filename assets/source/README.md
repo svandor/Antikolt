@@ -9,5 +9,7 @@
 - `assets/antikolt-logo.png` — the horizontal lockup (emblem + wordmark, transparent, 1600×560);
 - `assets/antikolt.ico`, `packaging/linux/icons/antikolt-*.png` and the MSIX tiles/splash.
 
-The 16/24 px icons use the hand-simplified `assets/antikolt-emblem-small.svg` instead, so the compass
-stays readable when the detailed texture would become noise.
+The 16 px icon uses the hand-simplified `assets/antikolt-emblem-small.svg`; from 22 px up every icon is
+the detailed medallion. The small raster sizes get a light unsharp mask so the compass survives the
+downscale. The hicolor set carries native sizes for panels, trays and title bars (16, 22, 24, 28, 32, 36,
+40, 48, 56, 64, 72, 96, 128, 192, 256, 512), and the ICO adds 20/40 for Windows.

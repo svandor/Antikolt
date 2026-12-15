@@ -7,13 +7,13 @@
 
 Sources:
     assets/source/antikolt-medallion-base.jpg   the supplied astrolabe + wordmark base
-    assets/antikolt-emblem-small.svg            hand-simplified 16/24 px medallion
+    assets/antikolt-emblem-small.svg            hand-simplified 16 px medallion
 
 Derived and written:
     assets/antikolt-emblem.png                  circular medallion, transparent corners (1024²)
     assets/antikolt-logo.png                    horizontal lockup, transparent (1600×560)
-    assets/antikolt.ico                         16, 24, 32, 48, 64, 128, 256 (PNG frames)
-    packaging/linux/icons/antikolt-*.png        16, 24, 32, 48, 64, 128, 256, 512
+    assets/antikolt.ico                         16, 20, 24, 32, 40, 48, 64, 128, 256 (PNG frames)
+    packaging/linux/icons/antikolt-*.png        16..512, native sizes for panels/tray/title bars
     packaging/msix/assets/*.png                 Store/tile/splash images
 
 Requires Python 3 with `cairosvg` and `Pillow` (development-time only; the build does not need them).
@@ -40,8 +40,8 @@ EMBLEM_CROP = (329, 222, 1717, 1610)
 EMBLEM_CIRCLE = 635          # emblem rim radius in the crop (~1388 px square)
 WORDMARK_CROP = (500, 1640, 1546, 1925)
 
-LINUX_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
-ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+LINUX_SIZES = (16, 22, 24, 28, 32, 36, 40, 48, 56, 64, 72, 96, 128, 192, 256, 512)
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 # MSIX: the plain app-icon images are transparent; the tiles/splash use a dark plate + artwork.
 MSIX_ICONS = {
@@ -80,13 +80,22 @@ def _png_bytes(image) -> bytes:
 
 
 def _emblem(size: int):
-    _, Image, _, _ = _deps()
+    """The detailed medallion. Below 48 px a light unsharp mask keeps the compass readable after the
+    large downscale; above it the base image already has enough pixels."""
+    _, Image, _, ImageFilter = _deps()
     with Image.open(EMBLEM) as source:
-        return source.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+        image = source.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+    if size <= 48:
+        image = image.filter(ImageFilter.UnsharpMask(radius=0.5, percent=70, threshold=2))
+    return image
 
 
 def _icon_png(size: int) -> bytes:
-    if size <= 24:
+    # 16 px is the one size where the detailed texture turns into noise, so it keeps the hand-simplified
+    # vector. From 22 px up the real medallion is used: that is the size the tray, the title bar and the
+    # task manager ask for at 1.25-1.5 display scaling, and the 24px simplified coin read as a different,
+    # lower-quality mark there (S173).
+    if size <= 16:
         return _render_small(size)
     return _png_bytes(_emblem(size))
 
