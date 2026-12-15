@@ -52,8 +52,8 @@ Requires:       qt6-qtdeclarative
 Requires:       qt6-qtsvg
 
 %description
-Antikolt is a low-memory, card-based web browser. Pages live as hibernatable
-cards; every store is SQLite; the shell is Qt 6 and the engine is Chromium
+Antikolt is a low-memory, card-based web browser. Pages live as cards that can
+hibernate; every store is SQLite; the shell is Qt 6 and the engine is Chromium
 Embedded Framework, in separate processes.
 
 %prep
