@@ -101,8 +101,9 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # wrapper target keeps CEF's own flags, so this only raises the bar on our code (S167).
   target_compile_options(antikolt-engine-host PRIVATE -Wall -Wextra -Werror)
   # Anchor libcef.so to the executable's own directory ($ORIGIN), where POST_BUILD copies it together
-  # with icudtl.dat. CMake handles the $ escaping through Ninja and the shell (S167).
-  set_target_properties(antikolt-engine-host PROPERTIES BUILD_RPATH "$ORIGIN")
+  # with icudtl.dat. CMake handles the $ escaping through Ninja and the shell (S167). The same anchor
+  # applies to the installed binary (rpmbuild puts the runtime in the same libexec dir) (S169).
+  set_target_properties(antikolt-engine-host PROPERTIES BUILD_RPATH "$ORIGIN" INSTALL_RPATH "$ORIGIN")
 endif()
 
 # Copy the CEF runtime next to the executable. CEF refuses to start without these files, and a
@@ -146,4 +147,18 @@ if(EXISTS "${CEF_RESOURCES}/locales")
   )
 endif()
 
-install(TARGETS antikolt-engine-host RUNTIME DESTINATION bin)
+if(WIN32)
+  install(TARGETS antikolt-engine-host RUNTIME DESTINATION bin)
+else()
+  # Linux: the engine host and its CEF runtime travel together into a private libexec dir, because the
+  # RPATH is $ORIGIN — libcef.so must sit in the same directory as the binary, and /usr/bin stays clean
+  # (S169). The shell's engineExecutable() looks here after its own directory.
+  install(TARGETS antikolt-engine-host RUNTIME DESTINATION libexec/antikolt)
+  foreach(file ${CEF_RUNTIME_FILES})
+    get_filename_component(fname "${file}" NAME)
+    install(FILES "${file}" DESTINATION libexec/antikolt)
+  endforeach()
+  if(EXISTS "${CEF_RESOURCES}/locales")
+    install(DIRECTORY "${CEF_RESOURCES}/locales/" DESTINATION libexec/antikolt/locales)
+  endif()
+endif()

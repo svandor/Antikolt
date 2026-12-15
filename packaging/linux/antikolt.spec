@@ -13,6 +13,10 @@
 
 %global cef_root %{?cef_root}%{!?cef_root:%{_topdir}/BUILD/cef}
 
+# CEF's prebuilt libcef.so (and its dll wrapper) are not LTO-compatible: linking them with Fedora's
+# -flto=auto leaves every CEF symbol undefined. Build this package without LTO (S169).
+%global _lto_cflags %{nil}
+
 Name:           antikolt
 Version:        0.9.0
 Release:        1%{?dist}
@@ -57,6 +61,7 @@ Embedded Framework, in separate processes.
 
 %build
 %cmake \
+  -DBUILD_SHARED_LIBS=OFF \
   -DANTIKOLT_CEF_ROOT="%{cef_root}" \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo
 %cmake_build
@@ -73,7 +78,18 @@ install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD
 %files
 %license THIRD-PARTY-NOTICES.txt
 %{_bindir}/antikolt-shell
-%{_bindir}/antikolt-engine-host
+%{_libexecdir}/antikolt/antikolt-engine-host
+%{_libexecdir}/antikolt/libcef.so
+%{_libexecdir}/antikolt/chrome-sandbox
+%{_libexecdir}/antikolt/libvk_swiftshader.so
+%{_libexecdir}/antikolt/libvulkan.so.1
+%{_libexecdir}/antikolt/icudtl.dat
+%{_libexecdir}/antikolt/v8_context_snapshot.bin
+%{_libexecdir}/antikolt/vk_swiftshader_icd.json
+%{_libexecdir}/antikolt/resources.pak
+%{_libexecdir}/antikolt/chrome_100_percent.pak
+%{_libexecdir}/antikolt/chrome_200_percent.pak
+%{_libexecdir}/antikolt/locales/
 %{_datadir}/applications/antikolt.desktop
 %{_datadir}/icons/hicolor/*/apps/antikolt.png
 

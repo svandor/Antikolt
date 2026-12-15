@@ -878,11 +878,13 @@ QString MainWindow::engineExecutable() {
         appDir + QStringLiteral("/apps/engine-host/antikolt-engine-host.exe"),
     };
 #else
-    // No ".exe" suffix off Windows (S167: Linux branch).
+    // No ".exe" suffix off Windows (S167: Linux branch). The rpmbuild layout keeps the engine host in
+    // a private libexec dir with its CEF runtime, so it is searched after the dev-tree locations (S169).
     const QStringList candidates = {
         appDir + QStringLiteral("/antikolt-engine-host"),
         appDir + QStringLiteral("/../engine-host/antikolt-engine-host"),
         appDir + QStringLiteral("/apps/engine-host/antikolt-engine-host"),
+        appDir + QStringLiteral("/../libexec/antikolt/antikolt-engine-host"),
     };
 #endif
     for (const QString& candidate : candidates) {
