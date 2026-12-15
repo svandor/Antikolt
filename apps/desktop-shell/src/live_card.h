@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <QImage>
 #include <QString>
 #include <QWidget>
 
@@ -46,6 +47,10 @@ signals:
     void surfaceAttached(qint64 surface);
     void surfaceDetached(qint64 surface);
 
+private slots:
+    /// A frame arrived from the engine's offscreen compositor (S168): keep it and repaint.
+    void onPainted(qint64 surface, const QImage& image);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -61,4 +66,6 @@ private:
     QString partition_;
     qint64 surface_ = 0;
     bool bounds_pushed_once_ = false;
+    /// The last frame the engine painted, in device independent pixels; drawn by paintEvent (S168).
+    QImage frame_;
 };

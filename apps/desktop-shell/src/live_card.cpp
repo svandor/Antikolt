@@ -49,7 +49,9 @@ bool LiveCard::attach(EngineClient* engine, const QString& partition, const Surf
     const QSize logical = size();
     const int scale_percent = static_cast<int>(devicePixelRatioF() * 100.0 + 0.5);
 
-    // `winId()` forces (and returns) this widget's native handle. The engine embeds into it.
+    // `winId()` forces (and returns) this widget's native handle. On Windows the engine embeds into it;
+    // on Linux the surface is windowless (OSR) and frames arrive back as `painted` (S168).
+    connect(engine_, &EngineClient::painted, this, &LiveCard::onPainted);
     engine_->createSurface(
         partition_, logical.width(), logical.height(), scale_percent,
         static_cast<quintptr>(winId()), [this](const QJsonObject& result, const QString& error) {
@@ -72,7 +74,19 @@ void LiveCard::detach() {
         bounds_pushed_once_ = false;
         emit surfaceDetached(closed);
     }
+    if (engine_ != nullptr) {
+        disconnect(engine_, &EngineClient::painted, this, &LiveCard::onPainted);
+    }
     engine_ = nullptr;
+    frame_ = QImage();
+    update();
+}
+
+void LiveCard::onPainted(qint64 surface, const QImage& image) {
+    if (surface != surface_) {
+        return;  // a frame from another surface (the preview worker), not the card the user sees
+    }
+    frame_ = image;
     update();
 }
 
@@ -126,11 +140,18 @@ void LiveCard::mousePressEvent(QMouseEvent* event) {
 void LiveCard::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
     QPainter painter(this);
+    // OSR (S168): a live surface draws the engine's last frame; there is no native child window on
+    // Linux, so the pixels come back through the protocol instead of through the OS.
+    if (surface_ > 0 && !frame_.isNull()) {
+        painter.drawImage(rect(), frame_);
+        return;
+    }
+
     const QPalette pal = palette();
     painter.fillRect(rect(), pal.color(QPalette::Window));
 
     if (surface_ > 0) {
-        return;  // the engine's child window covers this area
+        return;  // a live surface whose first frame has not arrived yet
     }
 
     painter.setPen(pal.color(QPalette::Mid));

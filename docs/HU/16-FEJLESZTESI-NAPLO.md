@@ -3,6 +3,37 @@
 > Kronológiai napló arról, mi készült el, **hogyan lett ellenőrizve**, és mi blokkol. A terv a
 > `00`–`15` dokumentumokban van; ez a napló a valóságot rögzíti.
 
+## 2026-12-15 (százhatvannyolcadik szelet, első fele) — OSR paint → QImage (M8)
+
+A Linux-út láthatóvá vált: a motor már **memóriába fest** (OSR), és a héj ezt a puffert rajzolja ki a
+kártya widgetjébe — nem natív gyermekablak, hanem `paint` esemény a protokollon át (`docs/HU/11`).
+
+### Mi változott
+
+- **`apps/engine-host/src/host.cpp`:** az `OnPaint` (a `CefRenderHandler`) server módban `paint` eseményt
+  küld — `{surface, width, height, bgra(base64)}`. Egy-utas módban (`--selftest`) csak számol, nem ír a
+  stdoutra. A `set_bounds` Linux-ága most `WasResized()` + `NotifyScreenInfoChanged()`-et hív, és a
+  `GetViewRect` ugyanazt a méretet adja vissza.
+- **`apps/desktop-shell/src/engine_client.*`:** a `paint` eseményből `painted(surface, QImage)` jel — a
+  BGRA-bájtok közvetlenül a `QImage::Format_ARGB32`-be másolva (little-endian BGRA).
+- **`apps/desktop-shell/src/live_card.*`:** a `paintEvent` a legutóbbi keretet rajzolja (`frame_`), a
+  `detach` törli; a régi „a motor gyermekablaka fedi" feltételezés kikerült.
+
+### Bizonyíték (mért)
+
+```
+cmake --build build                → mindkét bináris fordul (a CefMainArgs-javítás után)
+engine --selftest                  → load=ok status=200 title=Antikolt selftest; osr first paint 1280x800; exit 0
+```
+
+### Ami továbbra is nyitott
+
+- **Bemenet-továbbítás** (egér/billentyű/görgetés a héjból a motorba `SendMouse*`/`SendKeyEvent`-tel) —
+  a paint-kompozitálás után a következő lépés.
+- **`--osrtest`** (a paint-puffer-próba a régi `EnumChildWindows`-próba helyett), ami a `paint` esemény
+  megérkezését méri end-to-end.
+- A teljes `rpmbuild` + telepítés-teszt (S169).
+
 ## 2026-12-15 (százhatvanhetedik szelet) — a CMake Linux-ág + az első Linux-build (M8)
 
 A Linux-csomag (M8) első kódszelete: a motorház és a héj **Linuxon is fordul**. A döntések

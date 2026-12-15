@@ -3,6 +3,7 @@
 #include "engine_client.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -510,6 +511,22 @@ void EngineClient::handleEvent(const QJsonObject& event) {
     } else if (type == QStringLiteral("renderer_terminated")) {
         emit rendererTerminated(surface, event.value(QStringLiteral("status")).toInt(),
                                 event.value(QStringLiteral("code")).toInt());
+    } else if (type == QStringLiteral("paint")) {
+        // S168: the engine's offscreen compositor handed us a tightly-packed BGRA frame. QImage's
+        // Format_ARGB32 is BGRA in memory on little-endian, so the bytes copy straight across.
+        const int width = event.value(QStringLiteral("width")).toInt();
+        const int height = event.value(QStringLiteral("height")).toInt();
+        if (width <= 0 || height <= 0) {
+            return;
+        }
+        const QByteArray bgra =
+            QByteArray::fromBase64(event.value(QStringLiteral("bgra")).toString().toUtf8());
+        if (bgra.size() != width * height * 4) {
+            return;
+        }
+        QImage image(width, height, QImage::Format_ARGB32);
+        std::memcpy(image.bits(), bgra.constData(), static_cast<size_t>(bgra.size()));
+        emit painted(surface, image);
     }
 }
 

@@ -1714,27 +1714,33 @@ EngineClient::EngineClient(HostState* state, bool quit_on_first_load, bool webau
 void EngineClient::GetViewRect(CefRefPtr<CefBrowser> browser, CefRect& rect) {
     (void)browser;
     // Chromium needs a non-empty viewport before it will paint at all; the shell supplies the real
-    // size through `set_bounds`, and the constructor carries the initial one for the one-shot path.
-    const int width = view_width_ > 0 ? view_width_ : 1280;
-    const int height = view_height_ > 0 ? view_height_ : 800;
+    // size through `set_bounds` (S168), and the constructor carries the initial one for the one-shot path.
+    const int width = state_->bounds_width > 0 ? state_->bounds_width : (view_width_ > 0 ? view_width_ : 1280);
+    const int height = state_->bounds_height > 0 ? state_->bounds_height : (view_height_ > 0 ? view_height_ : 800);
     rect.Set(0, 0, width, height);
 }
 
 void EngineClient::OnPaint(CefRefPtr<CefBrowser> browser, PaintElementType type,
                            const RectList& dirtyRects, const void* buffer, int width, int height) {
     (void)browser;
-    (void)type;
     (void)dirtyRects;
-    (void)buffer;
-    (void)width;
-    (void)height;
-    // S167: the paint buffer is counted but not yet forwarded. S168 wires this to the shell's QImage
-    // composite. The count is what `--osrtest` asserts: a non-zero value proves Chromium rendered
-    // offscreen without a native window.
     paint_count_.fetch_add(1, std::memory_order_relaxed);
     if (paint_count_.load(std::memory_order_relaxed) == 1) {
         Log("[engine-host] osr first paint %dx%d\n", width, height);
     }
+    // S168: forward the compositor's BGRA buffer to the shell, which composites it into the card's
+    // widget. Popup paints are not forwarded yet (the login popup keeps its own path). In one-shot mode
+    // (--selftest) there is no stdio client, so the buffer is only counted, never written.
+    if (!g_server_mode || type != PET_VIEW || buffer == nullptr || width <= 0 || height <= 0) {
+        return;
+    }
+    const std::size_t bytes = static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4;
+    CefRefPtr<CefDictionaryValue> payload = CefDictionaryValue::Create();
+    payload->SetInt("surface", static_cast<int>(state_->surface_id));
+    payload->SetInt("width", width);
+    payload->SetInt("height", height);
+    payload->SetString("bgra", CefBase64Encode(buffer, bytes));
+    StdioLink::Instance().Event("paint", payload);
 }
 
 bool EngineClient::GetScreenInfo(CefRefPtr<CefBrowser> browser, CefScreenInfo& screen_info) {
@@ -3622,7 +3628,15 @@ void HandleSurfaceCommand(StdioLink& link, HostState& state, const Command& comm
         placed->SetBool("applied", applied);
         link.Reply(command.id, placed);
 #else
-        link.ReplyError(command.id, "not_supported", "embedding needs a window system");
+        // Linux OSR (S168): the shell tells us the card's new size; Chromium re-renders into a buffer
+        // of that size. GetViewRect reads the same values, so the two never drift.
+        state.bounds_width = command.bounds_width;
+        state.bounds_height = command.bounds_height;
+        state.browser->GetHost()->WasResized();
+        state.browser->GetHost()->NotifyScreenInfoChanged();
+        CefRefPtr<CefDictionaryValue> placed = CefDictionaryValue::Create();
+        placed->SetBool("applied", true);
+        link.Reply(command.id, placed);
 #endif
     } else if (command.op == "focus") {
         if (!state.browser) {

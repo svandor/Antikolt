@@ -16,6 +16,7 @@
 
 #include <QByteArray>
 #include <QHash>
+#include <QImage>
 #include <QJsonObject>
 #include <QObject>
 #include <QString>
@@ -176,6 +177,9 @@ signals:
     void findResult(qint64 surface, int count, int active);
     /// A download finished (F7 "letöltés"): `path` is the full file path, `success` whether it completed.
     void downloadFinished(qint64 surface, const QString& path, bool success);
+    /// The engine's offscreen compositor painted a frame (S168): a BGRA buffer decoded into a QImage
+    /// the shell composites into the card's widget. Fires on every paint while a surface is alive.
+    void painted(qint64 surface, const QImage& image);
     /// The renderer process crashed (F7 "crash recovery"): `status` is CEF's termination status, `code` the
     /// platform error. The page is gone; the shell must not leave a dead surface up.
     void rendererTerminated(qint64 surface, int status, int code);
