@@ -354,6 +354,8 @@ private:
 
     LiveCard* card_ = nullptr;
     QLabel* status_ = nullptr;
+    /// The platform-specific "what is embedded here" hint under the card (S170).
+    QLabel* hint_ = nullptr;
     QString currentTheme_;
     /// The home/grid engine: the surface that shows the editable grid, and the process that answers the
     /// page's bridge calls. A card opens in its *container's* engine instead (ADR-071).

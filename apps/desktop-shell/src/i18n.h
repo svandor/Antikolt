@@ -90,6 +90,17 @@ inline QString uiText(const QString& hu, const QString& lang) {
         map.insert(QStringLiteral("motor: %1 %2 · képességek: %3"),
                    QStringLiteral("engine: %1 %2 · capabilities: %3"));
         map.insert(QStringLiteral("betöltve (#%1, %2): %3"), QStringLiteral("loaded (#%1, %2): %3"));
+        map.insert(QStringLiteral("A motor külön folyamatban fut; a kártya natív ablaka ebbe az ablakba van "
+                                  "ágyazva, így a kép és a bemenet az operációs rendszeren megy át, nem a "
+                                  "protokollon."),
+                   QStringLiteral("The engine runs in a separate process; the card's native window is embedded "
+                                  "in this window, so pixels and input travel through the OS, not the protocol."));
+        map.insert(QStringLiteral("A motor külön folyamatban fut; a kártya képét a motor rajzolja, és a "
+                                  "protokollon keresztül jelenik meg ebben az ablakban."),
+                   QStringLiteral("The engine runs in a separate process; the card is painted by the engine "
+                                  "and arrives in this window over the protocol."));
+        map.insert(QStringLiteral("a beépített kezdőlap nem található (home/index.html) — a csomag hiányos"),
+                   QStringLiteral("built-in home page not found (home/index.html) — the package is incomplete"));
         map.insert(QStringLiteral("takarítás hiba (%1): %2"), QStringLiteral("cleanup error (%1): %2"));
         map.insert(QStringLiteral("betöltési hiba (#%1): %2 — %3"),
                    QStringLiteral("load error (#%1): %2 — %3"));

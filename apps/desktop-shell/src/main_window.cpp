@@ -126,6 +126,53 @@ QString originOfUrl(const QString& url) {
     return origin;
 }
 
+/// Where the built-in card grid lives. The source tree (development), the portable Windows layout
+/// (`home/` next to the exe) and the Linux package (`/usr/share/antikolt/home`, S170) are all searched
+/// here, so the home-page resolver and the custom-home template can never disagree about which grid is
+/// "the built-in one".
+QString builtinHomeDirectory() {
+    const QString appDir = QCoreApplication::applicationDirPath();
+    QStringList candidates = {
+        appDir + QStringLiteral("/home"),
+        QDir::currentPath() + QStringLiteral("/home"),
+    };
+#ifdef Q_OS_LINUX
+    // The installed prefix (S170): the Linux package ships the grid under share/antikolt/home. The
+    // relative candidate comes first, so a relocated prefix (or a staged install used by the gate)
+    // finds its own copy instead of the one baked in at compile time.
+    candidates << appDir + QStringLiteral("/../share/antikolt/home");
+#endif
+#ifdef ANTIKOLT_INSTALL_HOME_DIR
+    candidates << QStringLiteral(ANTIKOLT_INSTALL_HOME_DIR);
+#endif
+    // Development tree only: the executable has to really sit in a CMake build tree. Without this
+    // guard an installed /usr/bin shell would look at /home/index.html through `../../../home`.
+    if (QFileInfo::exists(appDir + QStringLiteral("/../../CMakeCache.txt"))) {
+        candidates << appDir + QStringLiteral("/../../../home");
+    }
+    for (const QString& candidate : candidates) {
+        if (QFileInfo::exists(candidate + QStringLiteral("/index.html"))) {
+            return QDir::cleanPath(candidate);
+        }
+    }
+    return QString();
+}
+
+/// The status-bar hint under the card: what "embedded" means on this platform. On Windows the card really
+/// is a native child window (OS); on Linux the engine paints offscreen and the frames travel over the
+/// protocol (S168), so claiming a native window there would be false.
+QString liveCardHintText() {
+#ifdef _WIN32
+    return QStringLiteral(
+        "A motor külön folyamatban fut; a kártya natív ablaka ebbe az ablakba van ágyazva, így a "
+        "kép és a bemenet az operációs rendszeren megy át, nem a protokollon.");
+#else
+    return QStringLiteral(
+        "A motor külön folyamatban fut; a kártya képét a motor rajzolja, és a protokollon keresztül "
+        "jelenik meg ebben az ablakban.");
+#endif
+}
+
 QString asJavaScriptStringLiteral(const QString& text) {
     QString escaped = text;
     escaped.replace(QLatin1String("\\"), QLatin1String("\\\\"));
@@ -467,6 +514,9 @@ void MainWindow::setLanguage(const QString& language) {
     if (find_edit_ != nullptr) {
         find_edit_->setAccessibleName(t(QStringLiteral("Keresés az oldalon")));
         find_edit_->setPlaceholderText(t(QStringLiteral("Keresés az oldalon…")));
+    }
+    if (hint_ != nullptr) {
+        hint_->setText(t(liveCardHintText()));
     }
     // The grid is the product's own page; its strings follow the same choice (i18n, ADR-079).
     if (home_surface_ != 0) {
@@ -914,17 +964,9 @@ QString MainWindow::homePageUrl() {
     if (QFileInfo::exists(customHome)) {
         return QUrl::fromLocalFile(QDir::cleanPath(customHome)).toString();
     }
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        appDir + QStringLiteral("/home/index.html"),
-        appDir + QStringLiteral("/../home/index.html"),
-        appDir + QStringLiteral("/../../../home/index.html"),
-        QDir::currentPath() + QStringLiteral("/home/index.html"),
-    };
-    for (const QString& candidate : candidates) {
-        if (QFileInfo::exists(candidate)) {
-            return QUrl::fromLocalFile(QDir::cleanPath(candidate)).toString();
-        }
+    const QString builtin = builtinHomeDirectory();
+    if (!builtin.isEmpty()) {
+        return QUrl::fromLocalFile(builtin + QStringLiteral("/index.html")).toString();
     }
     return QStringLiteral("about:blank");
 }
@@ -945,6 +987,8 @@ QString MainWindow::coreExecutable() {
     // No ".exe" suffix off Windows (S167: Linux branch).
     const QStringList candidates = {
         appDir + QStringLiteral("/antikolt-core-service"),
+        // Installed RPM layout (S170): /usr/bin/antikolt-shell → /usr/libexec/antikolt/antikolt-core-service.
+        appDir + QStringLiteral("/../libexec/antikolt/antikolt-core-service"),
         appDir + QStringLiteral("/../../../target/debug/antikolt-core-service"),
         appDir + QStringLiteral("/../../../target/release/antikolt-core-service"),
     };
@@ -1018,6 +1062,15 @@ void MainWindow::wireEngine(EngineClient* engine) {
                 // re-applied on every load like the theme and zoom, because a navigation forgets it.
                 if (video_max_height_ > 0 && live_engine_ != nullptr) {
                     live_engine_->setVideoCap(surface, video_max_height_, nullptr);
+                }
+                // A home surface that landed on about:blank means the built-in grid was not found: the
+                // package is incomplete (S170 measured this on the first RPM). Say so instead of leaving the
+                // user with a black hole where the cards should be.
+                if (surface == home_surface_ && url == QStringLiteral("about:blank") &&
+                    homePageUrl() == QStringLiteral("about:blank")) {
+                    setStatus(t(QStringLiteral(
+                        "a beépített kezdőlap nem található (home/index.html) — a csomag hiányos")));
+                    return;
                 }
                 // The grid must show the cards the core owns, so the list is pushed once the page is
                 // there to receive it. A real card is not a grid, and the *tracked* home id is not a reliable
@@ -3282,19 +3335,7 @@ window.antikoltAcceptCards = function (cards) {
 /// Where the built-in `home/` lives (the same candidates `homePageUrl` uses), so the shell can copy `antikolt-card.js`
 /// next to the user's `home.html`.
 QString homeDirectory() {
-    const QString appDir = QCoreApplication::applicationDirPath();
-    const QStringList candidates = {
-        appDir + QStringLiteral("/home"),
-        appDir + QStringLiteral("/../home"),
-        appDir + QStringLiteral("/../../../home"),
-        QDir::currentPath() + QStringLiteral("/home"),
-    };
-    for (const QString& candidate : candidates) {
-        if (QFileInfo::exists(candidate + QStringLiteral("/index.html"))) {
-            return QDir::cleanPath(candidate);
-        }
-    }
-    return QString();
+    return builtinHomeDirectory();
 }
 }  // namespace
 
@@ -3664,9 +3705,8 @@ void MainWindow::buildCardArea() {
 
     auto* hint = new QLabel(root);
     hint->setObjectName(QStringLiteral("antikoltHint"));
-    hint->setText(QStringLiteral(
-        "A motor külön folyamatban fut; a kártya natív ablaka ebbe az ablakba van ágyazva, így a "
-        "kép és a bemenet az operációs rendszeren megy át, nem a protokollon."));
+    hint->setText(t(liveCardHintText()));
+    hint_ = hint;
 
     // Find bar (F7 "Ctrl+F"): hidden until the user asks; Enter = next, Shift+Enter = previous, Esc = close.
     find_bar_ = new QWidget(root);

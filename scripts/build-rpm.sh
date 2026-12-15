@@ -18,6 +18,18 @@ if [[ -z "${CEF_ROOT}" ]]; then
   exit 2
 fi
 
+# Rust lives in the workspace on this machine; pass that cargo to rpmbuild when no system cargo is used.
+if [[ -d ".cargo/bin" ]]; then
+  export RUSTUP_HOME="${RUSTUP_HOME:-$PWD/.rustup}"
+  export CARGO_HOME="${CARGO_HOME:-$PWD/.cargo}"
+  export PATH="$CARGO_HOME/bin:$PATH"
+fi
+CARGO_BIN="$(command -v cargo || true)"
+if [[ -z "${CARGO_BIN}" ]]; then
+  echo "error: cargo is required to build the core service — install rust or provide .cargo/bin" >&2
+  exit 2
+fi
+
 mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,BUILDROOT,RPMS,SRPMS,tmp}
 
 # The RPM builds from a tarball (Source0), so refresh it from HEAD every time.
@@ -28,6 +40,8 @@ git archive --format=tar.gz --prefix="antikolt-0.9.0/" -o rpmbuild/SOURCES/antik
 HOME="$PWD" TMPDIR="$PWD/rpmbuild/tmp" rpmbuild -bb \
   --define "_tmppath $PWD/rpmbuild/tmp" \
   --define "cef_root ${CEF_ROOT}" \
+  --define "antikolt_cargo ${CARGO_BIN}" \
+  --define "antikolt_cargo_supplied 1" \
   packaging/linux/antikolt.spec
 
 RPM="$PWD/rpmbuild/RPMS/x86_64/antikolt-0.9.0-1.fc44.x86_64.rpm"

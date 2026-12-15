@@ -23,6 +23,14 @@
 %global _binary_payload w3.zstdio
 %global debug_package %{nil}
 
+# The core service is Rust (S170). A system cargo/rust is the default; build-rpm.sh can pass the
+# workspace's rustup toolchain instead, in which case the two BuildRequires are not needed.
+%{!?antikolt_cargo:%global antikolt_cargo cargo}
+%if 0%{?antikolt_cargo_supplied} == 0
+BuildRequires:  cargo
+BuildRequires:  rust
+%endif
+
 Name:           antikolt
 Version:        0.9.0
 Release:        1%{?dist}
@@ -71,6 +79,8 @@ Embedded Framework, in separate processes.
   -DANTIKOLT_CEF_ROOT="%{cef_root}" \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo
 %cmake_build
+# The Rust core is installed by the CMake install step when target/release/antikolt-core-service exists.
+%{antikolt_cargo} build --release --locked -p antikolt-core-service
 
 %install
 %cmake_install
@@ -85,6 +95,7 @@ install -Dm644 THIRD-PARTY-NOTICES.txt %{buildroot}%{_licensedir}/antikolt/THIRD
 %license THIRD-PARTY-NOTICES.txt
 %{_bindir}/antikolt-shell
 %{_libexecdir}/antikolt/antikolt-engine-host
+%{_libexecdir}/antikolt/antikolt-core-service
 %{_libexecdir}/antikolt/libcef.so
 %{_libexecdir}/antikolt/chrome-sandbox
 %{_libexecdir}/antikolt/libvk_swiftshader.so

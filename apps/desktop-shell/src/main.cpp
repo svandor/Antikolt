@@ -6919,6 +6919,17 @@ int runSelfTest(bool with_engine, const QString& enginePath) {
 #endif
 
     int failures = 0;
+    // The built-in grid is a runtime asset, not a compiled-in page (S170): a package that forgot to ship
+    // `home/` leaves the user with an about:blank hole. Report the resolved paths so the gate can see the
+    // installed layout, and make a missing home a failure — the shell has nothing to show without it.
+    const QString home_url = MainWindow::homePageUrl();
+    const bool home_ok = !home_url.isEmpty() && home_url != QStringLiteral("about:blank");
+    out << "home=" << (home_ok ? "ok" : "FAILED") << " url=" << home_url << '\n';
+    if (!home_ok) {
+        ++failures;
+    }
+    const QString core_path = MainWindow::coreExecutable();
+    out << "core=" << (core_path.isEmpty() ? "missing" : "ok") << " path=" << core_path << '\n';
     for (const QString& theme : MainWindow::themeNames()) {
         const ThemePalette palette = MainWindow::paletteFor(theme);
         const QString css = MainWindow::styleSheetFor(palette);

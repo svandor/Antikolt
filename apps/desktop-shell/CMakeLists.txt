@@ -38,8 +38,13 @@ target_link_libraries(antikolt-shell PRIVATE
   Qt6::Network
 )
 
+include(GNUInstallDirs)
+
 target_compile_definitions(antikolt-shell PRIVATE
   ANTIKOLT_VERSION="${PROJECT_VERSION}"
+  # Where the installed package keeps the built-in card grid (S170). The shell also checks the
+  # relative prefix, so a relocated install works without recompiling.
+  ANTIKOLT_INSTALL_HOME_DIR="${CMAKE_INSTALL_FULL_DATADIR}/antikolt/home"
 )
 
 if(Qt6Quick_FOUND)
@@ -63,3 +68,25 @@ endif()
 
 # Keep the executable next to its Qt DLLs on Windows; windeployqt runs at install time, not here.
 install(TARGETS antikolt-shell RUNTIME DESTINATION bin)
+
+# The built-in card grid is a runtime asset (S170). Without it the shell's home URL falls back to
+# about:blank and the user sees an empty card area with no way to open a page.
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/home/"
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/antikolt/home")
+
+if(UNIX)
+  # The core service is Rust, not CMake (S170). The package builds it before `cmake --install`;
+  # when it exists, put it in libexec/antikolt next to the engine host, where the shell looks for it.
+  install(CODE "
+    set(_antikolt_core \"${CMAKE_SOURCE_DIR}/target/release/antikolt-core-service\")
+    if(NOT EXISTS \"\${_antikolt_core}\")
+      set(_antikolt_core \"${CMAKE_SOURCE_DIR}/target/debug/antikolt-core-service\")
+    endif()
+    if(EXISTS \"\${_antikolt_core}\")
+      file(INSTALL DESTINATION \"\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBEXECDIR}/antikolt\"
+           TYPE PROGRAM FILES \"\${_antikolt_core}\")
+    else()
+      message(WARNING \"antikolt-core-service is not built; the installed shell would run without a core. Build it with: cargo build --release -p antikolt-core-service\")
+    endif()
+  ")
+endif()
