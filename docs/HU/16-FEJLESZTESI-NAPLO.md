@@ -73,6 +73,13 @@ telepítés után (dnf reinstall, felhasználói jelszóval) → Kész!; rpm -V 
    `icon=missing`-et ad (nincs platform-ikontéma), `xcb`/KDE alatt `icon=ok`, és a telepített ablak
    `_NET_WM_ICON`-ja kitöltött. A felhasználói felületet ez nem érinti; a headless self test ne várjon ikont
    a témából.
+5. **A KDE ikon-cache és a futó példány:** a 11:18-as telepítés után a `~/.cache/icon-cache.kcache`
+   (10:12) még a kártyás ikont tartalmazta, a 09:08-kor indult Antikolt pedig a régi binárist futtatta. A
+   cache `~/.cache/icon-cache.kcache.20261215-1124` néven félretétele, a `plasma-kded6` és a
+   `plasma-plasmashell` újraindítása, valamint az Antikolt újraindítása kellett ahhoz, hogy a cím- és
+   rendszertálca-ikon (azonos `windowIcon()`) az új medál legyen; a desktop/panel ikonjai a frissített
+   hicolor készletből töltődnek. A felhasználói példány `ui/theme` beállítása `copper`; a globális alap
+   továbbra is `grey`.
 
 ### Ami továbbra is nyitott
 
